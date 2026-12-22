@@ -26,6 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import crud
 import i18n
 from i18n import tr
+from cover_color import CoverColors, cover_colors
+from last_played import LastPlayed, read_last_played, write_last_played
 from auth import (
     authenticate_desktop_user,
     change_desktop_password,
@@ -53,7 +55,9 @@ from managed_ytdlp import ManagedYtDlpError, ensure_ytdlp_binary, get_ytdlp_stat
 from models import PlaylistSource, SyncEventType, SyncRunStatus, User
 from schemas import (
     BaseResponse,
+    CoverColorsResponse,
     CustomPlaylistCreateRequest,
+    LastPlayedRequest,
     LibraryVideosAddRequest,
     OrphanedMediaDeleteRequest,
     OrphanedMediaFileSchema,
@@ -63,6 +67,7 @@ from schemas import (
     PlaylistAddRequest,
     PlaylistAddResponse,
     PlaylistSearchVideoSchema,
+    PlaylistTrackSchema,
     SyncScheduleRequest,
     SyncRequest,
     TaskResponse,
@@ -89,7 +94,7 @@ from windows_scheduler import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
-ASSET_VERSION = "20261020-settings-async"
+ASSET_VERSION = "20261222-cover-color"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -252,6 +257,50 @@ async def build_topbar_stats(session: AsyncSession, user: User) -> dict[str, obj
         "storage_used_label": format_gigabytes(user.storage_used_bytes),
         "storage_quota_label": format_gigabytes(user.storage_quota_bytes),
     }
+
+
+async def build_shell_context(
+    session: AsyncSession,
+    user: User,
+    *,
+    playlists: list | None = None,
+    active_playlist_id: int | None = None,
+) -> dict[str, object]:
+    """Data for the sidebar on every signed-in page; pass `playlists` when they are already loaded."""
+    return {
+        "topbar_stats": await build_topbar_stats(session, user),
+        "sidebar_playlists": (
+            playlists if playlists is not None else await crud.list_sidebar_playlists(session, user.id)
+        ),
+        "active_playlist_id": active_playlist_id,
+    }
+
+
+async def video_cover_colors(session: AsyncSession, owner_id: str, video_id: int | None) -> CoverColors | None:
+    """Colours of a song's saved cover, or None when there is no saved cover to read."""
+    if video_id is None:
+        return None
+    try:
+        path = await crud.get_thumbnail_path_for_video(session, owner_id, video_id)
+    except HTTPException:
+        return None
+    return await asyncio.to_thread(cover_colors, path if path.is_absolute() else BASE_DIR / path)
+
+
+async def build_continue_listening(session: AsyncSession, user: User, playlists: list) -> dict[str, object] | None:
+    """The playlist on top of the dashboard: the last one played, else the newest with saved songs."""
+    playable = {playlist.id: playlist for playlist in playlists if playlist.downloaded_count}
+    played = await asyncio.to_thread(read_last_played)
+    if played and played.playlist_id in playable:
+        try:
+            entry = await crud.get_playlist_video_for_owner(session, played.playlist_id, played.video_id, user.id)
+        except HTTPException:
+            entry = None
+        if entry and entry.hidden_at is None and entry.local_file_path:
+            return {"playlist": playable[played.playlist_id], "video_id": entry.video.id, "title": entry.video.title}
+    if not playable:
+        return None
+    return {"playlist": next(iter(playable.values())), "video_id": None, "title": None}
 
 
 def safe_next_path(next_path: str | None) -> str:
@@ -440,7 +489,10 @@ async def index(
         return login_redirect(request)
     playlists = await crud.list_playlists(session, current_user.id)
     sync_history = await crud.get_today_sync_history(session, current_user.id)
-    topbar_stats = await build_topbar_stats(session, current_user)
+    continue_listening = await build_continue_listening(session, current_user, playlists)
+    page_colors = await video_cover_colors(
+        session, current_user.id, continue_listening["playlist"].cover_video_id if continue_listening else None
+    )
     return render_template(
         request,
         "index.html",
@@ -450,7 +502,9 @@ async def index(
             "playlists": playlists,
             "sync_history": sync_history,
             "user": current_user,
-            "topbar_stats": topbar_stats,
+            "continue_listening": continue_listening,
+            "page_colors": page_colors,
+            **await build_shell_context(session, current_user, playlists=playlists),
         },
     )
 
@@ -537,7 +591,6 @@ async def scheduled_sync_history_page(
         """Open a counter's list, or close it when it is already open."""
         return f"/history?{urlencode(query_values if name == selected_list else {**query_values, 'show': name})}"
 
-    topbar_stats = await build_topbar_stats(session, current_user)
     return render_template(
         request,
         "history.html",
@@ -545,7 +598,7 @@ async def scheduled_sync_history_page(
             "request": request,
             "app_name": settings.app_name,
             "user": current_user,
-            "topbar_stats": topbar_stats,
+            **await build_shell_context(session, current_user),
             "history": history,
             "filters": query_values,
             "selected_list": selected_list,
@@ -590,7 +643,6 @@ async def settings_page(
     if not current_user:
         return login_redirect(request)
     storage_percent = calculate_storage_percent(current_user)
-    topbar_stats = await build_topbar_stats(session, current_user)
     yt_dlp_status_info = await asyncio.to_thread(get_ytdlp_status)
     return render_template(
         request,
@@ -604,7 +656,7 @@ async def settings_page(
             "schedule_loading": True,
             "yt_dlp_status": yt_dlp_status_info,
             "storage_percent": storage_percent,
-            "topbar_stats": topbar_stats,
+            **await build_shell_context(session, current_user),
             "playlist_quota": current_user.playlist_quota,
             "downloads_dir": str(settings.downloads_dir),
         },
@@ -779,7 +831,6 @@ async def playlist_detail(
         if detail.source_type == PlaylistSource.CUSTOM.value and not hidden
         else []
     )
-    topbar_stats = await build_topbar_stats(session, current_user)
     return render_template(
         request,
         "detail.html",
@@ -790,7 +841,8 @@ async def playlist_detail(
             "library_videos": library_videos,
             "show_hidden": hidden,
             "user": current_user,
-            "topbar_stats": topbar_stats,
+            "page_colors": await video_cover_colors(session, current_user.id, detail.cover_video_id),
+            **await build_shell_context(session, current_user, active_playlist_id=playlist_id),
         },
     )
 
@@ -1047,6 +1099,50 @@ async def thumbnail_video(
     if not full_path.is_file():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thumbnail file not found on disk")
     return FileResponse(full_path, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/api/covers/{video_id}/colors", response_model=CoverColorsResponse)
+async def video_colors(
+    video_id: int,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> CoverColorsResponse:
+    colors = await video_cover_colors(session, current_user.id, video_id)
+    if colors is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Thumbnail not found")
+    return CoverColorsResponse(accent=colors.accent, tint=colors.tint)
+
+
+@app.get("/api/playlists/{playlist_id}/tracks", response_model=list[PlaylistTrackSchema])
+async def playlist_tracks(
+    playlist_id: int,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> list[PlaylistTrackSchema]:
+    """Saved songs in playing order, so a playlist can start without opening its page."""
+    detail = await crud.get_playlist_detail(session, playlist_id, current_user.id)
+    return [
+        PlaylistTrackSchema(
+            id=video.id, title=video.title, stream_url=f"/stream/{video.id}", thumbnail_url=video.thumbnail_url
+        )
+        for video in detail.videos
+        if video.local_file_path
+    ]
+
+
+@app.post("/api/playback/last", response_model=BaseResponse)
+@limiter.limit("120/minute")
+async def remember_last_played(
+    request: Request,
+    payload: LastPlayedRequest,
+    session: AsyncSession = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(require_csrf),
+) -> BaseResponse:
+    del request
+    await crud.get_playlist_video_for_owner(session, payload.playlist_id, payload.video_id, current_user.id)
+    await asyncio.to_thread(write_last_played, LastPlayed(payload.playlist_id, payload.video_id))
+    return BaseResponse(status="ok", message="")
 
 
 @app.patch("/settings/sync-schedule", response_model=BaseResponse)

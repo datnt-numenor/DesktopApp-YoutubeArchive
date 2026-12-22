@@ -122,6 +122,10 @@ async def test_soft_hide_and_restore_endpoints_keep_association(session) -> None
     assert association.hidden_at is None
 
 
+async def _no_sidebar_playlists(_session, _owner_id: str):
+    return []
+
+
 def test_playlist_detail_template_exposes_hide_and_restore_controls() -> None:
     template = (Path(__file__).resolve().parents[1] / "templates" / "detail.html").read_text(encoding="utf-8")
 
@@ -176,6 +180,7 @@ def test_playlist_detail_switches_between_visible_and_hidden_views(monkeypatch) 
 
     monkeypatch.setattr(app_module.crud, "get_playlist_detail", fake_detail)
     monkeypatch.setattr(app_module.crud, "count_downloaded_media", fake_count_downloaded)
+    monkeypatch.setattr(app_module.crud, "list_sidebar_playlists", _no_sidebar_playlists)
     app_module.app.dependency_overrides[app_module.get_optional_user] = fake_user
     app_module.app.dependency_overrides[app_module.get_session] = fake_session
     try:
@@ -395,7 +400,7 @@ def test_dashboard_renders_horizontal_layout(monkeypatch) -> None:
     assert "dashboard-playlist-card" in response.text
     assert 'id="createCustomPlaylistForm"' in response.text
     assert "js-sync" not in response.text
-    assert "topbar-storage" in response.text
+    assert 'id="sidebarStorage"' in response.text
     assert "--storage-percent: 50%;" in response.text
     assert "<strong>7</strong>" in response.text
     assert "0.5 GB" in response.text
@@ -475,6 +480,7 @@ def test_scheduled_history_page_renders_filters_summary_and_sidebar(
     monkeypatch.setattr(app_module, "date", FixedDate)
     monkeypatch.setattr(app_module.crud, "get_scheduled_sync_history", fake_history)
     monkeypatch.setattr(app_module.crud, "count_downloaded_media", fake_downloaded_count)
+    monkeypatch.setattr(app_module.crud, "list_sidebar_playlists", _no_sidebar_playlists)
     app_module.app.dependency_overrides[app_module.get_optional_user] = fake_user
     app_module.app.dependency_overrides[app_module.get_session] = fake_session
     try:
@@ -490,7 +496,7 @@ def test_scheduled_history_page_renders_filters_summary_and_sidebar(
     assert "Night music" in response.text
     assert "Không có bài mới trong lần tự đồng bộ này" in response.text
     # One card per day: the counts show up front and the syncs sit in a collapsed body.
-    assert response.text.count('class="dash-card history-day"') == 1
+    assert response.text.count('class="history-day"') == 1
     assert "Thứ Năm, 13/08/2026" in response.text
     day = response.text.split('id="historyDay1"', 1)[1].split("history-day-body", 1)[0]
     assert "2 tải thành công" in day and "1 lỗi" in day and "0 đã xoá" in day
@@ -724,6 +730,7 @@ def settings_client(monkeypatch):
         return 0
 
     monkeypatch.setattr(app_module.crud, "count_downloaded_media", fake_downloaded_count)
+    monkeypatch.setattr(app_module.crud, "list_sidebar_playlists", _no_sidebar_playlists)
     monkeypatch.setattr(app_module, "get_ytdlp_status", lambda: {"installed_version": None})
     app_module.invalidate_scheduled_sync_cache()
     app_module.app.dependency_overrides[app_module.get_optional_user] = fake_user

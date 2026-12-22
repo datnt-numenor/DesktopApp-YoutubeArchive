@@ -1,51 +1,57 @@
 {% extends "base.html" %}
 
-{% block page_eyebrow %}{{ _('Manual playlist') if playlist.source_type == 'CUSTOM' else _('YouTube playlist') }}{% endblock %}
-{% block page_title %}{{ playlist.title }}{% endblock %}
-{% block page_subtitle %}
-{{ _('{count} hidden songs', count=playlist.videos|length) if show_hidden else _('{count} videos', count=playlist.videos|length) }} ·
-{{ _('Last sync: {time}', time=playlist.last_synced|local_datetime) if playlist.last_synced else _('Never synced') }}
+{% block page_header %}
+{% set playable = playlist.videos|selectattr('local_file_path')|list if not show_hidden else [] %}
+<header class="hero">
+    {% if playlist.thumbnail_url %}<img class="cover" src="{{ playlist.thumbnail_url }}" alt="">{% else %}<span class="cover cover-empty"><i class="bi bi-music-note"></i></span>{% endif %}
+    <div class="hero-copy">
+        <p>{{ _('Manual playlist') if playlist.source_type == 'CUSTOM' else _('YouTube playlist') }}</p>
+        <h1>{{ playlist.title }}</h1>
+        <p>
+            {% if show_hidden %}{{ _('{count} hidden songs', count=playlist.videos|length) }}{% else %}{{ _('{count} songs, {saved} saved', count=playlist.videos|length, saved=playable|length) }}{% endif %}{% if playlist.source_type == 'YOUTUBE' %} ·
+            {{ _('Last sync: {time}', time=playlist.last_synced|local_datetime) if playlist.last_synced else _('Never synced') }}{% endif %}
+        </p>
+    </div>
+</header>
+<div class="hero-actions">
+    {% if show_hidden %}
+    <a class="btn btn-line" href="/playlist/{{ playlist.id }}"><i class="bi bi-arrow-left"></i><span>{{ _('Song list') }}</span></a>
+    {% else %}
+    {% if playable %}
+    <button class="play-circle js-play-playlist" type="button" data-playlist-id="{{ playlist.id }}" data-playlist-title="{{ playlist.title }}" title="{{ _('Play / pause') }}" aria-label="{{ _('Play {title}', title=playlist.title) }}">
+        <i class="bi bi-play-fill"></i>
+    </button>
+    {% endif %}
+    {% if playlist.source_type == 'YOUTUBE' %}
+    <button class="btn btn-line js-sync" type="button" data-playlist-id="{{ playlist.id }}" data-format="mp3">
+        <i class="bi bi-arrow-repeat"></i><span>{{ _('Sync MP3') }}</span>
+    </button>
+    <label class="btn btn-line auto-sync-toggle form-check form-switch {{ 'is-enabled' if playlist.auto_sync else '' }}" title="{{ _('Include this playlist in the scheduled sync') }}">
+        <input class="form-check-input js-auto-sync" type="checkbox" role="switch" data-playlist-id="{{ playlist.id }}" {% if playlist.auto_sync %}checked{% endif %}>
+        <span class="js-auto-sync-label">{{ _('Auto-sync: on') if playlist.auto_sync else _('Auto-sync: off') }}</span>
+    </label>
+    {% endif %}
+    <span class="hero-actions-end">
+        {% if playlist.hidden_count %}
+        <a class="btn btn-line" href="/playlist/{{ playlist.id }}?hidden=1"><i class="bi bi-eye-slash"></i><span>{{ _('Hidden songs ({count})', count=playlist.hidden_count) }}</span></a>
+        {% endif %}
+        <button class="btn btn-line js-delete" type="button" data-playlist-id="{{ playlist.id }}"><i class="bi bi-trash"></i><span>{{ _('Delete playlist') }}</span></button>
+    </span>
+    {% endif %}
+</div>
 {% endblock %}
 
 {% block content %}
 {% set status_labels = {'AVAILABLE': _('Not downloaded'), 'DOWNLOADED': _('Downloaded')} %}
-<section class="detail-page">
-    <div class="dash-card detail-toolbar">
-        <a class="back-link" href="{{ '/playlist/' ~ playlist.id if show_hidden else '/' }}">
-            <i class="bi bi-arrow-left"></i>{{ _('Song list') if show_hidden else _('Back to dashboard') }}
-        </a>
-        <div class="detail-actions">
-            {% if not show_hidden and playlist.hidden_count %}
-            <a class="btn btn-ghost" href="/playlist/{{ playlist.id }}?hidden=1">
-                <i class="bi bi-eye-slash"></i><span>{{ _('Hidden songs ({count})', count=playlist.hidden_count) }}</span>
-            </a>
-            {% endif %}
-            {% if playlist.source_type == 'YOUTUBE' %}
-            <label class="auto-sync-toggle form-check form-switch {{ 'is-enabled' if playlist.auto_sync else '' }}" title="{{ _('Include this playlist in the scheduled sync') }}">
-                <input class="form-check-input js-auto-sync" type="checkbox" role="switch" data-playlist-id="{{ playlist.id }}" {% if playlist.auto_sync %}checked{% endif %}>
-                <span class="auto-sync-copy">
-                    <i class="bi bi-arrow-repeat"></i>
-                    <span class="js-auto-sync-label">{{ _('Auto-sync: on') if playlist.auto_sync else _('Auto-sync: off') }}</span>
-                </span>
-            </label>
-            <button class="btn btn-gradient js-sync" type="button" data-playlist-id="{{ playlist.id }}" data-format="mp3">
-                <i class="bi bi-music-note-beamed"></i><span>{{ _('Sync MP3') }}</span>
-            </button>
-            {% endif %}
-        </div>
-    </div>
-
+<section class="detail-page" data-playlist-id="{{ playlist.id }}" data-playlist-title="{{ playlist.title }}">
     {% if playlist.source_type == 'CUSTOM' and not show_hidden %}
-    <section class="dash-card custom-sources-panel">
-        <header class="settings-card-head">
-            <span class="settings-card-icon tone-violet"><i class="bi bi-plus-lg"></i></span>
-            <div>
-                <h2>{{ _('Add songs') }}</h2>
-                <p>{{ _('Pick from the library, import MP3 files or download MP3 from YouTube links.') }}</p>
-            </div>
-        </header>
+    <details class="panel custom-sources-panel" {% if not playlist.videos %}open{% endif %}>
+        <summary>
+            <span><strong>{{ _('Add songs') }}</strong><small>{{ _('Pick from the library, import MP3 files or download MP3 from YouTube links.') }}</small></span>
+            <i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </summary>
         <div class="custom-source-grid">
-            <form id="addLibraryVideosForm" class="settings-inset custom-source-card" data-playlist-id="{{ playlist.id }}">
+            <form id="addLibraryVideosForm" class="custom-source-card" data-playlist-id="{{ playlist.id }}">
                 <h3><i class="bi bi-collection-play"></i>{{ _('Downloaded library') }}</h3>
                 <input class="form-control js-library-search" type="search" placeholder="{{ _('Search downloaded songs') }}">
                 <div class="custom-library-list">
@@ -58,27 +64,27 @@
                     <div class="settings-note">{{ _('There are no MP3 songs in the library yet.') }}</div>
                     {% endfor %}
                 </div>
-                <button class="btn btn-outline-gradient" type="submit"><i class="bi bi-plus-lg"></i><span>{{ _('Add selected songs') }}</span></button>
+                <button class="btn btn-line" type="submit"><i class="bi bi-plus-lg"></i><span>{{ _('Add selected songs') }}</span></button>
             </form>
 
-            <div class="settings-inset custom-source-card">
+            <div class="custom-source-card">
                 <h3><i class="bi bi-file-earmark-music"></i>{{ _('MP3 files from this computer') }}</h3>
                 <input class="form-control" id="customMp3Files" type="file" accept="audio/mpeg,.mp3" multiple data-playlist-id="{{ playlist.id }}">
                 <p class="settings-note">{{ _('Files are copied into the library; duplicates are detected by content.') }}</p>
-                <button class="btn btn-outline-gradient" id="uploadCustomMp3" type="button" data-playlist-id="{{ playlist.id }}"><i class="bi bi-upload"></i><span>{{ _('Import MP3') }}</span></button>
+                <button class="btn btn-line" id="uploadCustomMp3" type="button" data-playlist-id="{{ playlist.id }}"><i class="bi bi-upload"></i><span>{{ _('Import MP3') }}</span></button>
                 <div class="settings-note" id="customMp3UploadStatus"></div>
             </div>
 
-            <form id="addYoutubeVideosForm" class="settings-inset custom-source-card" data-playlist-id="{{ playlist.id }}">
+            <form id="addYoutubeVideosForm" class="custom-source-card" data-playlist-id="{{ playlist.id }}">
                 <h3><i class="bi bi-youtube"></i>{{ _('YouTube links') }}</h3>
                 <textarea class="form-control" name="urls" rows="5" placeholder="{{ _('One YouTube video link per line, up to 50 links') }}" required></textarea>
-                <button class="btn btn-gradient" type="submit"><i class="bi bi-cloud-arrow-down"></i><span>{{ _('Download MP3') }}</span></button>
+                <button class="btn btn-accent" type="submit"><i class="bi bi-cloud-arrow-down"></i><span>{{ _('Download MP3') }}</span></button>
             </form>
         </div>
-    </section>
+    </details>
     {% endif %}
 
-    <section class="dash-card song-panel">
+    <section class="song-panel">
         <div class="song-panel-head">
             <div class="field-with-icon song-search">
                 <label class="visually-hidden" for="videoSearch">{{ _('Search songs') }}</label>
@@ -88,23 +94,31 @@
                     <i class="bi bi-x-lg"></i>
                 </button>
             </div>
-            <span class="library-count" id="videoSearchCount">{{ _('{count} videos', count=playlist.videos|length) }}</span>
+            <span class="library-count" id="videoSearchCount">{{ _('{count} songs', count=playlist.videos|length) }}</span>
         </div>
 
         <div class="table-responsive">
             <table class="song-table">
                 <thead>
                     <tr>
+                        <th class="col-index">#</th>
                         <th>{{ _('Song') }}</th>
-                        <th>{{ _('Channel') }}</th>
-                        <th>{{ _('Duration') }}</th>
+                        <th class="col-channel">{{ _('Channel') }}</th>
                         <th>{{ _('Status') }}</th>
-                        <th class="text-end">{{ _('Actions') }}</th>
+                        <th class="col-duration">{{ _('Duration') }}</th>
+                        <th><span class="visually-hidden">{{ _('Actions') }}</span></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for video in playlist.videos %}
                     <tr class="js-video-row {{ 'video-deleted-on-yt' if video.status == 'DELETED_ON_YT' else '' }}" data-title="{{ video.title|lower }}" data-channel="{{ (video.channel_name or '')|lower }}" data-yt-id="{{ video.yt_video_id|lower }}">
+                        <td class="col-index">
+                            {% if video.local_file_path and not show_hidden %}
+                            <button class="row-play js-play-media" type="button" data-index="{{ loop.index }}" data-video-id="{{ video.id }}" data-stream-url="/stream/{{ video.id }}" data-title="{{ video.title }}" data-cover="{{ video.thumbnail_url or '' }}" title="{{ _('Play') }}" aria-label="{{ _('Play {title}', title=video.title) }}">
+                                <span class="row-number">{{ loop.index }}</span><i class="bi bi-play-fill"></i>
+                            </button>
+                            {% else %}{{ loop.index }}{% endif %}
+                        </td>
                         <td>
                             <div class="video-cell">
                                 <div class="video-thumb-wrap">
@@ -127,41 +141,34 @@
                                 </div>
                             </div>
                         </td>
-                        <td class="cell-muted">{{ video.channel_name or _('Unknown') }}</td>
-                        <td class="cell-muted">{{ video.duration|duration }}</td>
+                        <td class="col-channel">{{ video.channel_name or _('Unknown') }}</td>
                         <td>
                             <div class="video-statuses">
                                 {% if video.local_file_path %}
-                                <span class="status-badge status-downloaded"><i class="bi bi-check2"></i>{{ _('Downloaded') }}</span>
+                                <span class="stat status-downloaded"><i class="bi bi-check2"></i>{{ _('Downloaded') }}</span>
                                 {% elif video.status != 'DELETED_ON_YT' %}
-                                <span class="status-badge status-{{ video.status|lower }}">{{ status_labels.get(video.status, video.status) }}</span>
+                                <span class="stat status-{{ video.status|lower }}"><i class="bi bi-cloud-arrow-down"></i>{{ status_labels.get(video.status, video.status) }}</span>
                                 {% endif %}
                                 {% if video.status == 'DELETED_ON_YT' %}
-                                <span class="status-badge status-deleted_on_yt"><i class="bi bi-exclamation-triangle"></i>{{ _('Removed from YouTube') }}</span>
+                                <span class="stat status-deleted_on_yt"><i class="bi bi-exclamation-triangle"></i>{{ _('Removed from YouTube') }}</span>
                                 {% endif %}
                                 {% if video.is_removed_from_youtube_playlist %}
-                                <span class="status-badge status-removed-from-playlist"><i class="bi bi-list-ul"></i>{{ _('Removed from the YouTube playlist') }}</span>
+                                <span class="stat status-removed-from-playlist"><i class="bi bi-list-ul"></i>{{ _('Removed from the YouTube playlist') }}</span>
                                 {% endif %}
                                 {% if video.is_hidden %}
-                                <span class="status-badge status-hidden"><i class="bi bi-eye-slash"></i>{{ _('Hidden') }}</span>
+                                <span class="stat status-hidden"><i class="bi bi-eye-slash"></i>{{ _('Hidden') }}</span>
                                 {% endif %}
                             </div>
                         </td>
+                        <td class="col-duration">{{ video.duration|duration }}</td>
                         <td class="text-end">
                             <div class="video-media-actions">
                                 {% if show_hidden %}
-                                <button class="btn btn-ghost btn-sm js-restore-video" type="button"
+                                <button class="btn btn-line btn-sm js-restore-video" type="button"
                                         data-playlist-id="{{ playlist.id }}" data-video-id="{{ video.id }}" data-title="{{ video.title }}">
                                     <i class="bi bi-arrow-counterclockwise"></i><span>{{ _('Restore') }}</span>
                                 </button>
                                 {% else %}
-                                {% if video.local_file_path %}
-                                <button class="row-icon-btn js-play-media" type="button" data-video-id="{{ video.id }}" data-stream-url="/stream/{{ video.id }}" data-title="{{ video.title }}" title="{{ _('Play') }}" aria-label="{{ _('Play') }}">
-                                    <i class="bi bi-play-fill"></i>
-                                </button>
-                                {% else %}
-                                <span class="cell-muted small">{{ _('Not saved') }}</span>
-                                {% endif %}
                                 <button class="row-icon-btn is-danger js-hide-video" type="button"
                                         data-playlist-id="{{ playlist.id }}" data-video-id="{{ video.id }}" data-title="{{ video.title }}" title="{{ _('Hide from the playlist') }}" aria-label="{{ _('Hide from the playlist') }}">
                                     <i class="bi bi-eye-slash"></i>
@@ -172,13 +179,13 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="5" class="empty-state">
+                        <td colspan="6" class="empty-state">
                             {{ _('No songs have been hidden.') if show_hidden else _('No songs stored in this playlist yet.') }}
                         </td>
                     </tr>
                     {% endfor %}
                     <tr class="d-none" id="videoSearchEmpty">
-                        <td colspan="5" class="empty-state">{{ _('No songs match your search.') }}</td>
+                        <td colspan="6" class="empty-state">{{ _('No songs match your search.') }}</td>
                     </tr>
                 </tbody>
             </table>

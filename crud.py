@@ -29,6 +29,7 @@ from schemas import (
     PlaylistDetailResponse,
     PlaylistSchema,
     PlaylistSearchVideoSchema,
+    SidebarPlaylistSchema,
     VideoSchema,
 )
 
@@ -70,6 +71,15 @@ async def recalculate_user_storage(session: AsyncSession, owner: User, data_dir:
     return total
 
 
+def _cover_video_id() -> Any:
+    """Oldest visible song with a saved cover, so a playlist keeps the same cover and colour."""
+    return func.min(case((Video.thumbnail_local_path.is_not(None), Video.id)))
+
+
+def _cover_url(cover_video_id: int | None, remote_url: str | None) -> str | None:
+    return f"/thumbnail/{cover_video_id}" if cover_video_id is not None else remote_url
+
+
 async def list_playlists(session: AsyncSession, owner_id: str) -> list[PlaylistSchema]:
     result = await session.execute(
         select(
@@ -77,6 +87,7 @@ async def list_playlists(session: AsyncSession, owner_id: str) -> list[PlaylistS
             func.count(PlaylistVideo.video_id),
             func.sum(case((PlaylistVideo.local_file_path.is_not(None), 1), else_=0)),
             func.max(Video.thumbnail_url),
+            _cover_video_id(),
         )
         .outerjoin(
             PlaylistVideo,
@@ -90,7 +101,7 @@ async def list_playlists(session: AsyncSession, owner_id: str) -> list[PlaylistS
     playlist_rows = result.all()
 
     playlists = []
-    for playlist, video_count, downloaded_count, thumbnail_url in playlist_rows:
+    for playlist, video_count, downloaded_count, remote_cover, cover_video_id in playlist_rows:
         total = int(video_count or 0)
         downloaded = int(downloaded_count or 0)
         playlists.append(
@@ -104,11 +115,42 @@ async def list_playlists(session: AsyncSession, owner_id: str) -> list[PlaylistS
                 video_count=total,
                 downloaded_count=downloaded,
                 archive_percent=round(downloaded / total * 100) if total else 0,
-                thumbnail_url=thumbnail_url,
+                thumbnail_url=_cover_url(cover_video_id, remote_cover),
+                cover_video_id=cover_video_id,
                 source_type=playlist.source_type.value,
             )
         )
     return playlists
+
+
+async def list_sidebar_playlists(session: AsyncSession, owner_id: str) -> list[SidebarPlaylistSchema]:
+    """The playlist shortcuts shown on every page, in the same order as the dashboard."""
+    result = await session.execute(
+        select(
+            Playlist.id,
+            Playlist.title,
+            func.count(PlaylistVideo.video_id),
+            func.max(Video.thumbnail_url),
+            _cover_video_id(),
+        )
+        .outerjoin(
+            PlaylistVideo,
+            (PlaylistVideo.playlist_id == Playlist.id) & PlaylistVideo.hidden_at.is_(None),
+        )
+        .outerjoin(Video, Video.id == PlaylistVideo.video_id)
+        .where(Playlist.owner_id == owner_id)
+        .group_by(Playlist.id)
+        .order_by(Playlist.created_at.desc())
+    )
+    return [
+        SidebarPlaylistSchema(
+            id=playlist_id,
+            title=title,
+            video_count=int(video_count or 0),
+            thumbnail_url=_cover_url(cover_video_id, remote_cover),
+        )
+        for playlist_id, title, video_count, remote_cover, cover_video_id in result.all()
+    ]
 
 
 async def list_playlist_search_index(session: AsyncSession, owner_id: str) -> dict[int, list[PlaylistSearchVideoSchema]]:
@@ -590,6 +632,10 @@ async def get_playlist_detail(
         )
         for association in associations
     ]
+    # Same rule as _cover_video_id(): the hidden-songs view keeps the cover of the visible songs.
+    visible_videos = [item.video for item in playlist.playlist_videos if item.hidden_at is None]
+    cover_video_id = min((video.id for video in visible_videos if video.thumbnail_local_path), default=None)
+    remote_cover = max((video.thumbnail_url for video in visible_videos if video.thumbnail_url), default=None)
     return PlaylistDetailResponse(
         id=playlist.id,
         title=playlist.title,
@@ -598,6 +644,8 @@ async def get_playlist_detail(
         last_synced=playlist.last_synced,
         videos=videos,
         hidden_count=hidden_count,
+        thumbnail_url=_cover_url(cover_video_id, remote_cover),
+        cover_video_id=cover_video_id,
         source_type=playlist.source_type.value,
     )
 

@@ -2,9 +2,8 @@
 
 {% block content %}
 <section class="auth-shell">
-    <div class="dash-card auth-panel">
+    <div class="panel auth-panel">
         <header class="settings-card-head">
-            <span class="settings-card-icon tone-violet"><i class="bi {{ 'bi-shield-lock' if needs_setup else 'bi-unlock' }}"></i></span>
             <div>
                 <h1>{{ _('Set your password') if needs_setup else _('Unlock the archive') }}</h1>
                 <p>
@@ -39,7 +38,7 @@
                 <button class="password-eye js-toggle-password" type="button" aria-controls="password_confirm" aria-pressed="false" title="{{ _('Show / hide password') }}"><i class="bi bi-eye"></i></button>
             </div>
             {% endif %}
-            <button class="btn btn-gradient btn-block" type="submit">
+            <button class="btn btn-accent" type="submit">
                 <i class="bi bi-unlock"></i><span>{{ _('Save password and open') if needs_setup else _('Unlock') }}</span>
             </button>
         </form>

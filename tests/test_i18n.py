@@ -118,7 +118,11 @@ def _check_language_switch() -> None:
     assert 'lang="en"' in client.get("/login").text
 
 
-def test_shell_header_carries_title_and_section_for_soft_navigation() -> None:
+async def _no_sidebar_playlists(*_args):
+    return []
+
+
+def test_shell_header_carries_title_and_section_for_soft_navigation(monkeypatch) -> None:
     owner = User(id="header-owner", email="header@example.com", storage_used_bytes=0, storage_quota_bytes=1024)
 
     async def fake_user():
@@ -138,20 +142,22 @@ def test_shell_header_carries_title_and_section_for_soft_navigation() -> None:
 
     app_module.app.dependency_overrides[app_module.get_optional_user] = fake_user
     app_module.app.dependency_overrides[app_module.get_session] = fake_session
-    original_history, original_count = app_module.crud.get_scheduled_sync_history, app_module.crud.count_downloaded_media
-    app_module.crud.get_scheduled_sync_history = fake_history
-    app_module.crud.count_downloaded_media = fake_count
+    monkeypatch.setattr(app_module.crud, "get_scheduled_sync_history", fake_history)
+    monkeypatch.setattr(app_module.crud, "count_downloaded_media", fake_count)
+    monkeypatch.setattr(app_module.crud, "list_sidebar_playlists", _no_sidebar_playlists)
     try:
         response = TestClient(app_module.app, base_url=LOCAL_BASE_URL).get("/history")
     finally:
-        app_module.crud.get_scheduled_sync_history = original_history
-        app_module.crud.count_downloaded_media = original_count
         app_module.app.dependency_overrides.clear()
 
     header = response.text.split('<div id="shellHeader"', 1)[1].split('<main class="app-content">', 1)[0]
     assert 'data-nav-section="history"' in header
     assert "<h1>Lịch sử</h1>" in header
-    assert "<strong>3</strong>" in header
+    storage = response.text.split('id="sidebarStorage"', 1)[1].split("</a>", 1)[0]
+    assert "<strong>3</strong>" in storage
+    # Everything app.js swaps on a soft navigation has to exist in the page.
+    for part in ("shellHeader", "sidebarLibrary", "sidebarStorage"):
+        assert response.text.count(f'id="{part}"') == 1
     assert 'class="sidebar-link active" data-nav="history"' in response.text
 
 
@@ -230,6 +236,7 @@ def _history_page(monkeypatch, query: str, failed: int = 4, unavailable: int = 1
     monkeypatch.setattr(app_module.crud, "get_scheduled_sync_history", fake_history)
     monkeypatch.setattr(app_module.crud, "list_scheduled_sync_events", fake_events)
     monkeypatch.setattr(app_module.crud, "count_downloaded_media", fake_count)
+    monkeypatch.setattr(app_module.crud, "list_sidebar_playlists", _no_sidebar_playlists)
     app_module.app.dependency_overrides[app_module.get_optional_user] = fake_user
     app_module.app.dependency_overrides[app_module.get_session] = fake_session
     try:
@@ -243,7 +250,7 @@ def test_history_counters_link_to_their_song_lists(monkeypatch) -> None:
     response, calls = _history_page(monkeypatch, "")
 
     assert calls == []
-    assert response.text.count('class="dash-card history-stat-link ') == 2
+    assert response.text.count('class="history-stat history-stat-link ') == 2
     assert "show=failed" in response.text and "show=unavailable" in response.text
     assert 'aria-expanded="false"' in response.text
     assert "history-event-list" not in response.text.split("history-summary", 1)[1].split("history-groups", 1)[0]
