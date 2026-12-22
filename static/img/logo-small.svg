@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<title>Tuneshelf</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#2f7a5c"/><stop offset="1" stop-color="#0b3326"/></linearGradient></defs>
+<rect width="256" height="256" rx="58" fill="url(#bg)"/><rect x="2" y="2" width="252" height="252" rx="56" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+<rect x="84" y="32" width="136" height="136" rx="12" fill="#e6d29a" transform="rotate(14 152 100)"/>
+<rect x="34" y="68" width="156" height="156" rx="14" fill="#0f3d2d"/>
+<rect x="40" y="74" width="144" height="144" rx="10" fill="#e4f3d8"/>
+<path d="M88 102v88l72-44z" fill="#134534"/>
+</svg>

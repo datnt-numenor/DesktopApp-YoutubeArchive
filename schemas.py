@@ -146,7 +146,33 @@ class PlaylistSchema(BaseModel):
     downloaded_count: int = 0
     archive_percent: int = 0
     thumbnail_url: str | None = None
+    # The video whose saved cover represents the playlist; None when only a remote URL is known.
+    cover_video_id: int | None = None
     source_type: str = "YOUTUBE"
+
+
+class SidebarPlaylistSchema(BaseModel):
+    id: int
+    title: str
+    video_count: int = 0
+    thumbnail_url: str | None = None
+
+
+class LastPlayedRequest(BaseModel):
+    playlist_id: int
+    video_id: int
+
+
+class PlaylistTrackSchema(BaseModel):
+    id: int
+    title: str
+    stream_url: str
+    thumbnail_url: str | None = None
+
+
+class CoverColorsResponse(BaseModel):
+    accent: str
+    tint: str
 
 
 class PlaylistDetailResponse(BaseModel):
@@ -157,4 +183,6 @@ class PlaylistDetailResponse(BaseModel):
     last_synced: datetime | None
     videos: list[VideoSchema]
     hidden_count: int = 0
+    thumbnail_url: str | None = None
+    cover_video_id: int | None = None
     source_type: str = "YOUTUBE"

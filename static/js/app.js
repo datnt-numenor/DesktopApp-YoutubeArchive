@@ -243,6 +243,23 @@ function storePageSnapshot(snapshot) {
     trimPageCache();
 }
 
+// Parts of the shell that depend on the page: the header, the playlist shortcuts and storage use.
+const SHELL_PART_IDS = ["shellHeader", "sidebarLibrary", "sidebarStorage"];
+
+function readShellParts(sourceDocument) {
+    return Object.fromEntries(SHELL_PART_IDS.map((id) => [id, sourceDocument.getElementById(id)?.outerHTML || ""]));
+}
+
+function applyShellParts(parts = {}) {
+    const libraryScroll = document.getElementById("sidebarLibrary")?.scrollTop || 0;
+    SHELL_PART_IDS.forEach((id) => {
+        const current = document.getElementById(id);
+        if (current && parts[id]) current.outerHTML = parts[id];
+    });
+    const library = document.getElementById("sidebarLibrary");
+    if (library) library.scrollTop = libraryScroll;
+}
+
 function storeCurrentPageSnapshot() {
     const currentContent = document.getElementById("pageContent");
     if (!currentContent || !hasAuthenticatedShell() || !isCacheableNavigationUrl(window.location.href)) return;
@@ -250,7 +267,7 @@ function storeCurrentPageSnapshot() {
         key: navigationKey(window.location.href),
         finalUrl: window.location.href,
         title: document.title,
-        headerHtml: document.getElementById("shellHeader")?.outerHTML || "",
+        shellParts: readShellParts(document),
         contentHtml: currentContent.innerHTML,
         fetchedAt: Date.now(),
     });
@@ -270,7 +287,7 @@ function buildPageSnapshot(response, html, requestedUrl) {
         key: navigationKey(finalUrl),
         finalUrl: finalUrl.href,
         title: nextDocument.title || document.title,
-        headerHtml: nextDocument.getElementById("shellHeader")?.outerHTML || "",
+        shellParts: readShellParts(nextDocument),
         contentHtml: nextContent.innerHTML,
         fetchedAt: Date.now(),
     };
@@ -329,8 +346,7 @@ function renderPageSnapshot(snapshot, options = {}) {
     if (!snapshot || !currentContent) return false;
 
     document.title = snapshot.title || document.title;
-    const currentHeader = document.getElementById("shellHeader");
-    if (currentHeader && snapshot.headerHtml) currentHeader.outerHTML = snapshot.headerHtml;
+    applyShellParts(snapshot.shellParts);
     currentContent.innerHTML = snapshot.contentHtml;
     if (push) {
         window.history.pushState({ softNavigation: true }, "", snapshot.finalUrl);
@@ -539,6 +555,7 @@ const playbackState = {
     recoveryAttempts: 0,
     recoveryTimer: null,
     isSeeking: false,
+    colors: null,
 };
 
 const MAX_PLAYBACK_RECOVERY_ATTEMPTS = 4;
@@ -706,18 +723,22 @@ function updateVideoSearch() {
         if (matches) visibleCount += 1;
     });
 
-    if (count) count.textContent = query ? t("{visible}/{total} videos", { visible: visibleCount, total: rows.length }) : t("{count} videos", { count: rows.length });
+    if (count) count.textContent = query ? t("{visible}/{total} songs", { visible: visibleCount, total: rows.length }) : t("{count} songs", { count: rows.length });
     if (empty) empty.classList.toggle("d-none", visibleCount > 0);
     syncVisiblePlaybackState();
 }
 
 function refreshPlaybackTracks() {
+    const playlist = document.querySelector(".detail-page")?.dataset || {};
     playbackState.pageTracks = Array.from(document.querySelectorAll(".js-play-media")).map((button) => ({
         id: button.dataset.videoId || button.dataset.streamUrl,
         button,
         row: button.closest(".js-video-row"),
         title: button.dataset.title || t("Untitled track"),
         url: button.dataset.streamUrl,
+        cover: button.dataset.cover || "",
+        playlistId: playlist.playlistId || "",
+        playlistTitle: playlist.playlistTitle || "",
     })).filter((track) => track.url);
     syncVisiblePlaybackState();
 }
@@ -732,6 +753,9 @@ function toPlayableTrack(track) {
         id: track.id || track.url,
         title: track.title || t("Untitled track"),
         url: track.url,
+        cover: track.cover || "",
+        playlistId: String(track.playlistId || ""),
+        playlistTitle: track.playlistTitle || "",
     };
 }
 
@@ -747,6 +771,76 @@ function trackKey(track) {
 
 function sameTrack(left, right) {
     return Boolean(left && right && trackKey(left) === trackKey(right));
+}
+
+// Colours come from the server (cover_color.py). A page without its own cover borrows the accent of
+// the playing song, and falls back to the default in app.css.
+const coverColorRequests = new Map();
+
+function fetchCoverColors(track) {
+    if (!track?.cover?.startsWith("/thumbnail/")) return Promise.resolve(null);
+    if (!coverColorRequests.has(track.id)) {
+        coverColorRequests.set(track.id, requestJson(`/api/covers/${track.id}/colors`).catch((error) => {
+            console.debug("No cover colours", error);
+            coverColorRequests.delete(track.id);
+            return null;
+        }));
+    }
+    return coverColorRequests.get(track.id);
+}
+
+function setColorProperties(element, colors) {
+    if (!element) return;
+    [["--acc", colors?.accent], ["--tint", colors?.tint]].forEach(([name, value]) => {
+        if (value) element.style.setProperty(name, value);
+        else element.style.removeProperty(name);
+    });
+}
+
+function applyPageColors() {
+    const { accent, tint } = document.getElementById("shellHeader")?.dataset || {};
+    setColorProperties(
+        document.getElementById("workspace"),
+        accent ? { accent, tint } : { accent: playbackState.colors?.accent },
+    );
+}
+
+async function applyTrackAppearance(track) {
+    const cover = document.getElementById("globalPlayerCover");
+    if (cover) {
+        const icon = document.createElement("i");
+        icon.className = "bi bi-music-note";
+        cover.replaceChildren(icon);
+        if (track.cover) {
+            const image = document.createElement("img");
+            image.alt = "";
+            image.addEventListener("error", () => cover.replaceChildren(icon));
+            image.src = track.cover;
+            cover.replaceChildren(image);
+        }
+    }
+    const playlistLink = document.getElementById("globalPlayerPlaylist");
+    if (playlistLink) {
+        playlistLink.classList.toggle("d-none", !track.playlistId);
+        playlistLink.textContent = track.playlistTitle || "";
+        if (track.playlistId) playlistLink.href = `/playlist/${track.playlistId}`;
+    }
+
+    const colors = await fetchCoverColors(track);
+    if (!sameTrack(track, playbackState.currentTrack)) return;
+    playbackState.colors = colors;
+    setColorProperties(document.getElementById("globalPlayerBar"), colors);
+    applyPageColors();
+}
+
+function rememberLastPlayed(track) {
+    if (!track.playlistId || !track.id) return;
+    requestJson("/api/playback/last", {
+        method: "POST",
+        body: JSON.stringify({ playlist_id: Number(track.playlistId), video_id: Number(track.id) }),
+    })
+        .then(() => pageCache.delete("/")) // the dashboard shows this song under "Continue listening"
+        .catch((error) => console.debug("Could not remember the last song", error));
 }
 
 function getPlayerElements() {
@@ -906,6 +1000,8 @@ function stopPlayback() {
     if (bar) bar.classList.add("d-none");
     document.body.classList.remove("has-player-bar");
     playbackState.currentTrack = null;
+    playbackState.colors = null;
+    applyPageColors();
     playbackState.currentIndex = -1;
     playbackState.lastKnownTime = 0;
     playbackState.shouldResume = false;
@@ -926,8 +1022,72 @@ function syncVisiblePlaybackState() {
         const active = sameTrack(item, playbackState.currentTrack);
         item.row?.classList.toggle("is-playing", active);
         item.button.classList.toggle("is-playing", active);
-        item.button.innerHTML = active ? '<i class="bi bi-volume-up"></i>' : '<i class="bi bi-play-fill"></i>';
+        const icon = item.button.querySelector("i");
+        if (icon) icon.className = `bi ${active && isPlaying() ? "bi-pause-fill" : "bi-play-fill"}`;
     });
+    document.querySelectorAll(".js-play-playlist").forEach((button) => {
+        const active = isPlaying() && button.dataset.playlistId === playbackState.currentTrack?.playlistId;
+        button.classList.toggle("is-playing", active);
+        const icon = button.querySelector("i");
+        if (icon) icon.className = `bi ${active ? "bi-pause-fill" : "bi-play-fill"}`;
+    });
+}
+
+function isPlaying() {
+    const { media } = getPlayerElements();
+    return Boolean(playbackState.currentTrack && media && !media.paused);
+}
+
+async function togglePlayback() {
+    const { media } = getPlayerElements();
+    if (!media?.src) return;
+    if (media.paused) {
+        playbackState.shouldResume = true;
+        try {
+            if (media.error || media.readyState === HTMLMediaElement.HAVE_NOTHING) {
+                playbackState.recoveryAttempts = 0;
+                clearPlaybackRecoveryTimer();
+                await recoverCurrentPlayback();
+            } else {
+                await media.play();
+            }
+        } catch (error) {
+            console.warn("Media playback failed", error);
+            if (isAutoplayPolicyError(error)) {
+                showToast(t("Playback was blocked. Press play again to resume."), "warning");
+            } else {
+                schedulePlaybackRecovery();
+            }
+        }
+    } else {
+        playbackState.shouldResume = false;
+        clearPlaybackRecoveryTimer();
+        media.pause();
+    }
+    updateGlobalPlayerControls();
+}
+
+// Play a playlist from its cover, without opening its page.
+async function playPlaylist(button) {
+    const { playlistId, playlistTitle, videoId } = button.dataset;
+    if (playbackState.currentTrack?.playlistId === playlistId) {
+        await togglePlayback();
+        return;
+    }
+    const tracks = (await requestJson(`/api/playlists/${playlistId}/tracks`)).map((track) => toPlayableTrack({
+        id: String(track.id),
+        title: track.title,
+        url: track.stream_url,
+        cover: track.thumbnail_url,
+        playlistId,
+        playlistTitle,
+    }));
+    if (!tracks.length) {
+        showToast(t("This playlist has no saved songs yet"), "warning");
+        return;
+    }
+    playbackState.queue = tracks;
+    await playTrack(tracks.find((track) => track.id === videoId) || tracks[0], { resetQueue: false });
 }
 
 function resetQueueFromPage(track) {
@@ -966,6 +1126,10 @@ async function playTrack(track, options = {}) {
     playbackState.recoveryAttempts = 0;
     clearPlaybackRecoveryTimer();
     title.textContent = playableTrack.title;
+    if (changedTrack) {
+        applyTrackAppearance(playableTrack);
+        rememberLastPlayed(playableTrack);
+    }
     applyPlaybackSettingsToMedia();
     showGlobalPlayer();
     syncVisiblePlaybackState();
@@ -1047,39 +1211,14 @@ function initGlobalPlayer() {
         ["timeupdate", "loadedmetadata", "durationchange", "play", "pause", "volumechange", "emptied"].forEach((eventName) => {
             media.addEventListener(eventName, updateGlobalPlayerControls);
         });
+        ["play", "pause"].forEach((eventName) => media.addEventListener(eventName, syncVisiblePlaybackState));
     }
 
     document.getElementById("globalPlayerPrev")?.addEventListener("click", () => playTrack(nextTrack(-1), { resetQueue: false }));
     document.getElementById("globalPlayerNext")?.addEventListener("click", () => playTrack(nextTrack(1), { resetQueue: false }));
     document.getElementById("globalPlayerClose")?.addEventListener("click", stopPlayback);
 
-    playPause?.addEventListener("click", async () => {
-        if (!media?.src) return;
-        if (media.paused) {
-            playbackState.shouldResume = true;
-            try {
-                if (media.error || media.readyState === HTMLMediaElement.HAVE_NOTHING) {
-                    playbackState.recoveryAttempts = 0;
-                    clearPlaybackRecoveryTimer();
-                    await recoverCurrentPlayback();
-                } else {
-                    await media.play();
-                }
-            } catch (error) {
-                console.warn("Media playback failed", error);
-                if (isAutoplayPolicyError(error)) {
-                    showToast(t("Playback was blocked. Press play again to resume."), "warning");
-                } else {
-                    schedulePlaybackRecovery();
-                }
-            }
-        } else {
-            playbackState.shouldResume = false;
-            clearPlaybackRecoveryTimer();
-            media.pause();
-        }
-        updateGlobalPlayerControls();
-    });
+    playPause?.addEventListener("click", togglePlayback);
 
     seek?.addEventListener("pointerdown", () => {
         playbackState.isSeeking = true;
@@ -1178,7 +1317,7 @@ function showSyncScheduleError(error) {
     if (status) {
         const retry = document.createElement("button");
         retry.type = "button";
-        retry.className = "btn btn-outline-secondary btn-sm js-retry-sync-schedule";
+        retry.className = "btn btn-line btn-sm js-retry-sync-schedule";
         retry.textContent = card?.dataset.retryText || "";
         status.appendChild(retry);
     }
@@ -1245,6 +1384,7 @@ function syncNavigationState() {
     document.querySelectorAll(".sidebar-link[data-nav]").forEach((link) => {
         link.classList.toggle("active", link.dataset.nav === section);
     });
+    applyPageColors();
 }
 
 async function navigateTo(url, options = {}) {
@@ -1779,7 +1919,21 @@ document.addEventListener("click", async (event) => {
     if (playButton) {
         refreshPlaybackTracks();
         const track = playbackState.pageTracks.find((item) => item.button === playButton);
-        await playTrack(track);
+        if (sameTrack(track, playbackState.currentTrack)) await togglePlayback();
+        else await playTrack(track);
+        return;
+    }
+
+    const playPlaylistButton = event.target.closest(".js-play-playlist");
+    if (playPlaylistButton) {
+        playPlaylistButton.disabled = true;
+        try {
+            await playPlaylist(playPlaylistButton);
+        } catch (error) {
+            showToast(error.message, "danger");
+        } finally {
+            playPlaylistButton.disabled = false;
+        }
         return;
     }
 
@@ -1790,12 +1944,14 @@ document.addEventListener("click", async (event) => {
             const data = await requestJson(`/playlist/${deleteButton.dataset.playlistId}`, { method: "DELETE" });
             invalidatePageCache();
             showToast(data.message || t("Playlist deleted"));
-            window.setTimeout(() => refreshCurrentPage(), 700);
+            // The deleted playlist's own page no longer exists.
+            if (window.location.pathname === `/playlist/${deleteButton.dataset.playlistId}`) await navigateTo("/");
+            else window.setTimeout(() => refreshCurrentPage(), 700);
         } catch (error) {
             showToast(error.message, "danger");
         }
+        return;
     }
-
 
     const link = event.target.closest("a");
     if (shouldHandleSoftNavigation(event, link)) {

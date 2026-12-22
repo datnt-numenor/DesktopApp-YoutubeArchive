@@ -1,80 +1,73 @@
 {% extends "base.html" %}
 
+{% block page_header %}
+{% if continue_listening %}
+{% set hero = continue_listening.playlist %}
+<header class="hero">
+    {% if hero.thumbnail_url %}<img class="cover" src="{{ hero.thumbnail_url }}" alt="">{% else %}<span class="cover cover-empty"><i class="bi bi-music-note"></i></span>{% endif %}
+    <div class="hero-copy">
+        <p>{{ _('Continue listening') if continue_listening.title else _('Ready to play') }}</p>
+        <h1>{{ hero.title }}</h1>
+        <p>{% if continue_listening.title %}{{ _('{count} songs, stopped at {title}', count=hero.video_count, title=continue_listening.title) }}{% else %}{{ _('{count} songs', count=hero.video_count) }}{% endif %}</p>
+    </div>
+</header>
+<div class="hero-actions">
+    <button class="play-circle js-play-playlist" type="button" data-playlist-id="{{ hero.id }}" data-playlist-title="{{ hero.title }}"{% if continue_listening.video_id %} data-video-id="{{ continue_listening.video_id }}"{% endif %} title="{{ _('Play / pause') }}" aria-label="{{ _('Play {title}', title=hero.title) }}">
+        <i class="bi bi-play-fill"></i>
+    </button>
+    <a class="btn btn-line" href="/playlist/{{ hero.id }}">{{ _('Open playlist') }}</a>
+</div>
+{% else %}
+{{ super() }}
+{% endif %}
+{% endblock %}
+
 {% block content %}
 {% set source_labels = {'SCHEDULED': _('Scheduled'), 'MANUAL': _('Manual'), 'IN_APP': _('In app')} %}
-<section class="dashboard-horizontal">
-    <section class="dash-card add-panel" aria-label="{{ _('Add playlist') }}">
-        <div class="add-panel-block add-panel-youtube">
-            <div class="add-panel-head">
-                <span class="add-panel-icon"><i class="bi bi-link-45deg"></i></span>
-                <div>
-                    <h2>{{ _('Add a playlist from YouTube') }}</h2>
-                    <p>{{ _('Paste a playlist link to start archiving') }}</p>
-                </div>
-            </div>
+<section class="dashboard-page">
+    <div class="add-panels">
+        <section class="panel">
+            <h2>{{ _('Add a playlist from YouTube') }}</h2>
+            <p>{{ _('Paste a playlist link to start archiving') }}</p>
             <form id="addPlaylistForm" class="dashboard-add-form">
                 <label class="visually-hidden" for="playlistUrl">{{ _('YouTube playlist URL') }}</label>
                 <div class="field-with-icon">
                     <i class="bi bi-link-45deg"></i>
                     <input id="playlistUrl" name="url" type="url" placeholder="{{ _('Paste a YouTube playlist URL here...') }}" required>
                 </div>
-                <button class="btn btn-gradient dashboard-add-button" type="submit">
-                    <i class="bi bi-plus-lg"></i>
-                    <span>{{ _('Add playlist') }}</span>
-                </button>
+                <button class="btn btn-accent" type="submit"><i class="bi bi-plus-lg"></i><span>{{ _('Add playlist') }}</span></button>
             </form>
-        </div>
-
-        <div class="add-panel-divider" aria-hidden="true"><span>{{ _('or') }}</span></div>
-
-        <div class="add-panel-block add-panel-custom">
-            <div class="add-panel-head">
-                <span class="add-panel-icon"><i class="bi bi-music-note-list"></i></span>
-                <div>
-                    <h2>{{ _('Create a playlist manually') }}</h2>
-                    <p>{{ _('Create an empty playlist and add songs later') }}</p>
-                </div>
-            </div>
+        </section>
+        <section class="panel">
+            <h2>{{ _('Create a playlist manually') }}</h2>
+            <p>{{ _('Create an empty playlist and add songs later') }}</p>
             <form id="createCustomPlaylistForm" class="dashboard-add-form">
                 <label class="visually-hidden" for="customPlaylistTitle">{{ _('Playlist name') }}</label>
                 <div class="field-with-icon">
                     <i class="bi bi-music-note-list"></i>
                     <input id="customPlaylistTitle" name="title" type="text" maxlength="200" placeholder="{{ _('New playlist name') }}" required>
                 </div>
-                <button class="btn btn-outline-gradient dashboard-add-button" type="submit">
-                    <i class="bi bi-plus-lg"></i>
-                    <span>{{ _('Create playlist') }}</span>
-                </button>
+                <button class="btn btn-line" type="submit"><span>{{ _('Create') }}</span></button>
             </form>
-        </div>
-    </section>
+        </section>
+    </div>
 
     <section class="today-sync-panel" aria-labelledby="todaySyncTitle">
         <button class="today-sync-head js-today-sync-toggle" type="button"
                 aria-expanded="false" aria-controls="todaySyncRuns">
             <span class="today-sync-heading">
-                <span class="today-sync-icon" aria-hidden="true"><i class="bi bi-calendar3"></i></span>
                 <span class="today-sync-heading-copy">
                     <span class="today-sync-title" id="todaySyncTitle">{{ _("Today's updates") }}</span>
                     <span class="today-sync-date">{% if sync_history.weekday_index is defined %}{{ weekday_names[sync_history.weekday_index] }}, {% endif %}{{ sync_history.date_label }}</span>
                 </span>
             </span>
             <span class="today-sync-totals">
-                <span class="sync-total">
-                    <span class="sync-total-icon tone-success"><i class="bi bi-download"></i></span>
-                    <span><strong>{{ sync_history.downloaded_count }}</strong><small>{{ _('new downloads') }}</small></span>
-                </span>
-                <span class="sync-total">
-                    <span class="sync-total-icon tone-warning"><i class="bi bi-exclamation-triangle"></i></span>
-                    <span><strong>{{ sync_history.failed_count }}</strong><small>{{ _('errors') }}</small></span>
-                </span>
-                <span class="sync-total">
-                    <span class="sync-total-icon tone-danger"><i class="bi bi-slash-circle"></i></span>
-                    <span><strong>{{ sync_history.unavailable_count }}</strong><small>{{ _('no longer on YouTube') }}</small></span>
-                </span>
+                <span class="stat {{ 'tone-success' if sync_history.downloaded_count else 'is-zero' }}"><i class="bi bi-download"></i>{{ sync_history.downloaded_count }} {{ _('new downloads') }}</span>
+                <span class="stat {{ 'tone-warning' if sync_history.failed_count else 'is-zero' }}"><i class="bi bi-exclamation-triangle"></i>{{ sync_history.failed_count }} {{ _('errors') }}</span>
+                <span class="stat {{ 'tone-danger' if sync_history.unavailable_count else 'is-zero' }}"><i class="bi bi-slash-circle"></i>{{ sync_history.unavailable_count }} {{ _('no longer on YouTube') }}</span>
             </span>
             <span class="today-sync-toggle-icon" aria-hidden="true">
-                <i class="bi bi-chevron-right"></i>
+                <i class="bi bi-chevron-down"></i>
             </span>
         </button>
 
@@ -129,97 +122,65 @@
         </div>
     </section>
 
-    <section class="dash-card library-panel" aria-labelledby="libraryTitle">
+    <section class="library-panel" aria-labelledby="libraryTitle">
         <div class="dashboard-library-head">
-            <div class="library-heading">
-                <span class="library-icon" aria-hidden="true"><i class="bi bi-music-note-beamed"></i></span>
-                <div>
-                    <h2 id="libraryTitle">{{ _('Library') }}</h2>
-                    <p>{{ _('Your archived playlists') }}</p>
-                </div>
-            </div>
+            <h2 id="libraryTitle">{{ _('Library') }}</h2>
+            <span class="library-count" id="playlistSearchCount">{{ _('{count} playlists', count=playlists|length) }}</span>
             <div class="library-tools">
                 <div class="field-with-icon library-search">
                     <label class="visually-hidden" for="playlistSearch">{{ _('Search playlists') }}</label>
                     <i class="bi bi-search"></i>
                     <input id="playlistSearch" type="search" placeholder="{{ _('Search playlists or songs...') }}" autocomplete="off">
                 </div>
-                <span class="library-count" id="playlistSearchCount">{{ _('{count} playlists', count=playlists|length) }}</span>
-                <div class="view-toggle" role="group" aria-label="{{ _('Display style') }}">
-                    <button class="view-toggle-btn is-active js-library-view" type="button" data-view="grid" title="{{ _('Grid') }}" aria-pressed="true">
-                        <i class="bi bi-grid-fill"></i>
-                    </button>
-                    <button class="view-toggle-btn js-library-view" type="button" data-view="list" title="{{ _('List') }}" aria-pressed="false">
-                        <i class="bi bi-list-ul"></i>
-                    </button>
+                <div class="segmented" role="group" aria-label="{{ _('Display style') }}">
+                    <button class="is-active js-library-view" type="button" data-view="grid" title="{{ _('Grid') }}" aria-label="{{ _('Grid') }}" aria-pressed="true"><i class="bi bi-grid-fill"></i></button>
+                    <button class="js-library-view" type="button" data-view="list" title="{{ _('List') }}" aria-label="{{ _('List') }}" aria-pressed="false"><i class="bi bi-list-ul"></i></button>
                 </div>
             </div>
         </div>
 
         <div class="dashboard-card-grid" id="playlistGrid">
             {% for playlist in playlists %}
-            {% set archive_percent = playlist.archive_percent %}
             <article class="dashboard-playlist-card js-playlist-card" data-playlist-id="{{ playlist.id }}" data-title="{{ playlist.title|lower }}" data-url="{{ playlist.url|lower }}">
-                <a class="dashboard-cover" href="/playlist/{{ playlist.id }}" aria-label="{{ _('Open {title}', title=playlist.title) }}">
-                    {% if playlist.thumbnail_url %}
-                    <img src="{{ playlist.thumbnail_url }}" alt="" loading="lazy">
-                    {% else %}
-                    <span class="cover-art cover-tone-{{ loop.index0 % 6 }}">
+                <div class="card-cover">
+                    <a href="/playlist/{{ playlist.id }}" tabindex="-1" aria-hidden="true">
+                        {% if playlist.thumbnail_url %}<img class="cover" src="{{ playlist.thumbnail_url }}" alt="" loading="lazy">{% else %}<span class="cover cover-empty"><i class="bi bi-music-note"></i></span>{% endif %}
+                    </a>
+                    {% if playlist.downloaded_count %}
+                    <button class="play-circle js-play-playlist" type="button" data-playlist-id="{{ playlist.id }}" data-playlist-title="{{ playlist.title }}" title="{{ _('Play / pause') }}" aria-label="{{ _('Play {title}', title=playlist.title) }}">
                         <i class="bi bi-play-fill"></i>
-                    </span>
+                    </button>
                     {% endif %}
-                    <span class="dashboard-cover-shade"></span>
-                    <span class="dashboard-video-count">
-                        <strong>{{ playlist.video_count }}</strong>
-                        <span>{{ _('videos') }}</span>
-                    </span>
-                </a>
-
-                <div class="dashboard-card-body">
-                    <div class="dashboard-card-title">
-                        <h3><a href="/playlist/{{ playlist.id }}">{{ playlist.title }}</a></h3>
-                        <p><i class="bi bi-person"></i><span>{{ _('Manual playlist') if playlist.source_type == 'CUSTOM' else _('YouTube playlist') }}</span></p>
-                        <p><i class="bi bi-clock"></i><span>{% if playlist.last_synced %}{{ _('Updated: {date}', date=playlist.last_synced|local_datetime(date_only=True)) }}{% elif not playlist.video_count and playlist.source_type == 'YOUTUBE' %}{{ _('Waiting for import') }}{% else %}{{ _('Not synced yet') }}{% endif %}</span></p>
-                    </div>
-
+                </div>
+                <div class="card-copy">
+                    <h3><a href="/playlist/{{ playlist.id }}">{{ playlist.title }}</a></h3>
+                    <p>{{ _('Manual') if playlist.source_type == 'CUSTOM' else 'YouTube' }}, {{ _('{count} songs', count=playlist.video_count) }}</p>
+                    <p>{% if playlist.last_synced %}{{ _('Updated: {date}', date=playlist.last_synced|local_datetime(date_only=True)) }}{% elif not playlist.video_count and playlist.source_type == 'YOUTUBE' %}{{ _('Waiting for import') }}{% elif playlist.source_type == 'YOUTUBE' %}{{ _('Not synced yet') }}{% else %}{{ _('Not synced from YouTube') }}{% endif %}</p>
                     <div class="dashboard-song-matches d-none" aria-live="polite"></div>
-
-                    <div class="dashboard-archive">
-                        <div class="dashboard-progress" aria-hidden="true">
-                            <span style="--archive-progress: {{ archive_percent }}%;"></span>
-                        </div>
-                        <div class="dashboard-card-meta">
-                            <span>{{ _('Archived {percent}%', percent=archive_percent) }}</span>
-                            <span>{{ playlist.downloaded_count }}/{{ playlist.video_count }}</span>
-                        </div>
+                </div>
+                <div class="card-foot">
+                    <div class="card-archive">
+                        {% if playlist.video_count and playlist.downloaded_count == playlist.video_count %}
+                        <span>{{ _('All songs saved') }}</span>
+                        {% else %}
+                        <span>{{ _('Saved {saved}/{total}', saved=playlist.downloaded_count, total=playlist.video_count) }}</span>
+                        <span class="storage-bar" style="--storage-percent: {{ playlist.archive_percent }}%;" aria-hidden="true"><span></span></span>
+                        {% endif %}
                     </div>
-
-                    <div class="dashboard-card-actions">
-                        <a class="btn btn-outline-gradient btn-view-playlist" href="/playlist/{{ playlist.id }}">
-                            <i class="bi bi-play-fill"></i>
-                            <span>{{ _('View playlist') }}</span>
-                        </a>
-                        <div class="dropdown">
-                            <button class="btn card-menu-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="{{ _('Options') }}" aria-label="{{ _('Options') }}">
-                                <i class="bi bi-chevron-down"></i>
+                    <div class="dropdown">
+                        <button class="row-icon-btn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="{{ _('Options') }}" aria-label="{{ _('Options') }}">
+                            <i class="bi bi-three-dots"></i>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end card-menu">
+                            {% if playlist.source_type == 'YOUTUBE' %}
+                            <label class="auto-sync-toggle form-check form-switch {{ 'is-enabled' if playlist.auto_sync else '' }}" title="{{ _('Include this playlist in the scheduled sync') }}">
+                                <input class="form-check-input js-auto-sync" type="checkbox" role="switch" data-playlist-id="{{ playlist.id }}" {% if playlist.auto_sync %}checked{% endif %}>
+                                <span class="js-auto-sync-label">{{ _('Auto-sync: on') if playlist.auto_sync else _('Auto-sync: off') }}</span>
+                            </label>
+                            {% endif %}
+                            <button class="dropdown-item text-danger js-delete" type="button" data-playlist-id="{{ playlist.id }}">
+                                <i class="bi bi-trash me-2"></i>{{ _('Delete playlist') }}
                             </button>
-                            <div class="dropdown-menu dropdown-menu-end card-menu">
-                                {% if playlist.source_type == 'YOUTUBE' %}
-                                <label class="auto-sync-toggle form-check form-switch {{ 'is-enabled' if playlist.auto_sync else '' }}" title="{{ _('Include this playlist in the scheduled sync') }}">
-                                    <input class="form-check-input js-auto-sync" type="checkbox" role="switch" data-playlist-id="{{ playlist.id }}" {% if playlist.auto_sync %}checked{% endif %}>
-                                    <span class="auto-sync-copy">
-                                        <i class="bi bi-arrow-repeat"></i>
-                                        <span class="js-auto-sync-label">{{ _('Auto-sync: on') if playlist.auto_sync else _('Auto-sync: off') }}</span>
-                                    </span>
-                                </label>
-                                {% else %}
-                                <div class="playlist-custom-label"><i class="bi bi-folder2"></i> {{ _('Manual playlist') }}</div>
-                                {% endif %}
-                                <div class="dropdown-divider"></div>
-                                <button class="dropdown-item text-danger js-delete" type="button" data-playlist-id="{{ playlist.id }}">
-                                    <i class="bi bi-trash me-2"></i>{{ _('Delete playlist') }}
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>

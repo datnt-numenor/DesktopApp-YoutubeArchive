@@ -134,7 +134,7 @@ def test_desktop_window_uses_application_icon_and_compact_startup(monkeypatch) -
 
     desktop.open_desktop_window("http://127.0.0.1:8765")
 
-    assert created[0][0][0] == "Desktop YouTube Archive"
+    assert created[0][0][0] == "Tuneshelf"
     assert created[0][0][1] == "http://127.0.0.1:8765"
     assert created[0][1]["width"] == 900
     assert created[0][1]["height"] == 650

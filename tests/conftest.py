@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 
 from database import Base  # noqa: E402
 import i18n  # noqa: E402
+import last_played  # noqa: E402
 import models  # noqa: E402,F401
 
 
@@ -42,3 +43,10 @@ def isolated_language_preference(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 @pytest.fixture
 def english_ui(isolated_language_preference: Path) -> None:
     i18n.set_language("en")
+
+
+@pytest.fixture(autouse=True)
+def isolated_last_played(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "last-played.json"
+    monkeypatch.setattr(last_played, "LAST_PLAYED_PATH", path)
+    return path

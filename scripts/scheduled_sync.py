@@ -129,7 +129,7 @@ def _finish_state(
         fingerprint = f"{status}:{error or summary}"[:500]
         _notify(
             state,
-            title="YouTube Archive sync needs attention",
+            title="Tuneshelf sync needs attention",
             message=f"{summary}. Open Settings or scheduled-sync.log for details.",
             level="Error" if status == "failed" else "Warning",
             fingerprint=fingerprint,
@@ -137,7 +137,7 @@ def _finish_state(
     elif status == "success" and had_previous_failure:
         _notify(
             state,
-            title="YouTube Archive sync recovered",
+            title="Tuneshelf sync recovered",
             message=summary,
             level="Info",
             fingerprint=f"recovered:{state['finished_at']}",
@@ -169,7 +169,7 @@ async def run_scheduled_sync(*, dry_run: bool = False) -> int:
         logger.warning("The previous scheduled sync stopped before recording a final result")
         _notify(
             state,
-            title="YouTube Archive sync was interrupted",
+            title="Tuneshelf sync was interrupted",
             message="The previous run did not finish. Recovery is running now.",
             level="Warning",
             fingerprint="interrupted",

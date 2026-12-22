@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="{{ lang }}">
+<html lang="{{ lang }}" data-bs-theme="dark">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-cookie-name" content="{{ csrf_cookie_name or 'ytarchive_csrf' }}">
     <meta name="csrf-header-name" content="{{ csrf_header_name or 'x-csrf-token' }}">
     <title>{{ app_name }}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='img/logo.svg') }}?v={{ asset_version }}">
-    <link rel="shortcut icon" href="{{ url_for('static', path='img/logo.svg') }}?v={{ asset_version }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='img/logo-small.svg') }}?v={{ asset_version }}">
+    <link rel="shortcut icon" href="{{ url_for('static', path='img/tuneshelf.ico') }}?v={{ asset_version }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="{{ url_for('static', path='css/app.css') }}?v={{ asset_version }}" rel="stylesheet">
 </head>
 <body class="app-body {% if user %}app-body-auth{% else %}app-body-public{% endif %}">
-    <div class="ambient-bg" aria-hidden="true"></div>
     <script id="i18nMessages" type="application/json">{{ js_messages|tojson }}</script>
 
     {% macro language_switch() %}
@@ -35,8 +35,7 @@
                     <img class="app-logo" src="{{ url_for('static', path='img/logo.svg') }}?v={{ asset_version }}" alt="" aria-hidden="true">
                 </span>
                 <span class="brand-copy">
-                    <strong>YT Playlist</strong>
-                    <span>Archiver</span>
+                    <strong>{{ app_name }}</strong>
                 </span>
             </a>
 
@@ -55,15 +54,28 @@
                 </a>
             </nav>
 
+            {# These sidebar parts and #shellHeader are swapped on every soft navigation (SHELL_PART_IDS in app.js). #}
+            <nav class="sidebar-library" id="sidebarLibrary" aria-label="{{ _('Library') }}">
+                {% for item in sidebar_playlists|default([]) %}
+                <a class="sidebar-playlist {{ 'active' if item.id == active_playlist_id else '' }}" href="/playlist/{{ item.id }}" title="{{ item.title }}">
+                    {% if item.thumbnail_url %}<img class="cover" src="{{ item.thumbnail_url }}" alt="" loading="lazy">{% else %}<span class="cover cover-empty"><i class="bi bi-music-note"></i></span>{% endif %}
+                    <span><strong>{{ item.title }}</strong><small>{{ _('{count} songs', count=item.video_count) }}</small></span>
+                </a>
+                {% endfor %}
+            </nav>
+
             <div class="sidebar-footer">
+                {% set downloaded_count = topbar_stats.downloaded_count if topbar_stats is defined else 0 %}
+                {% set storage_percent = topbar_stats.storage_percent if topbar_stats is defined else 0 %}
+                {% set storage_level = topbar_stats.storage_level if topbar_stats is defined else 'normal' %}
+                {% set storage_used_label = topbar_stats.storage_used_label if topbar_stats is defined else (user.storage_used_bytes|bytes) %}
+                {% set storage_quota_label = topbar_stats.storage_quota_label if topbar_stats is defined else (user.storage_quota_bytes|bytes) %}
+                <a class="sidebar-storage storage-{{ storage_level }}" id="sidebarStorage" href="/settings" style="--storage-percent: {{ storage_percent }}%;" title="{{ _('{used} of {quota} used', used=storage_used_label, quota=storage_quota_label) }}">
+                    <span><strong>{{ downloaded_count }}</strong> {{ _('songs saved') }}</span>
+                    <span class="storage-bar" aria-hidden="true"><span></span></span>
+                    <span>{{ storage_used_label }} / {{ storage_quota_label }}</span>
+                </a>
                 {{ language_switch() }}
-                <div class="sidebar-account">
-                    <span class="account-avatar"><i class="bi bi-person"></i></span>
-                    <span class="account-copy">
-                        <span class="account-email">{{ _('Local owner') }}</span>
-                        <small>{{ _('Local account') }}</small>
-                    </span>
-                </div>
                 <form method="post" action="/logout">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <button class="sidebar-link sidebar-button" type="submit">
@@ -74,40 +86,15 @@
             </div>
         </aside>
 
-        <div class="app-workspace">
-            {# Replaced on every soft navigation so the title, counters and storage warning stay current. #}
-            <div id="shellHeader" data-nav-section="{% block nav_section %}dashboard{% endblock %}">
-                {% set downloaded_count = topbar_stats.downloaded_count if topbar_stats is defined else 0 %}
-                {% set storage_percent = topbar_stats.storage_percent if topbar_stats is defined else 0 %}
-                {% set storage_level = topbar_stats.storage_level if topbar_stats is defined else 'normal' %}
-                {% set storage_used_label = topbar_stats.storage_used_label if topbar_stats is defined else (user.storage_used_bytes|bytes) %}
-                {% set storage_quota_label = topbar_stats.storage_quota_label if topbar_stats is defined else (user.storage_quota_bytes|bytes) %}
-                <header class="app-topbar">
-                    <div class="topbar-heading">
-                        <span class="eyebrow">{% block page_eyebrow %}{{ _('Your YouTube archive') }}{% endblock %}</span>
-                        <h1>{% block page_title %}{{ _('Dashboard') }}{% endblock %}</h1>
-                        <p class="topbar-subtitle">{% block page_subtitle %}{{ _('Manage, sync and archive your favourite YouTube playlists.') }}{% endblock %}</p>
-                    </div>
-                    <div class="topbar-actions">
-                        <span class="topbar-stat" title="{{ _('Downloaded MP3 files') }}">
-                            <span class="topbar-stat-icon"><i class="bi bi-cloud-arrow-down"></i></span>
-                            <span class="topbar-stat-copy">
-                                <strong>{{ downloaded_count }}</strong>
-                                <small>{{ _('downloaded') }}</small>
-                            </span>
-                        </span>
-                        <a class="topbar-stat topbar-storage storage-{{ storage_level }}" href="/settings" style="--storage-percent: {{ storage_percent }}%;" title="{{ _('{used} of {quota} used', used=storage_used_label, quota=storage_quota_label) }}">
-                            <span class="storage-ring" aria-hidden="true">
-                                <span>{{ storage_percent }}%</span>
-                            </span>
-                            <span class="topbar-stat-copy">
-                                <strong>{{ storage_used_label }} <span class="topbar-stat-quota">/ {{ storage_quota_label }}</span></strong>
-                                <small>{{ _('storage used') }}</small>
-                            </span>
-                            <i class="bi bi-chevron-right topbar-stat-chevron" aria-hidden="true"></i>
-                        </a>
-                    </div>
+        {% set page_colors = page_colors|default(none) %}
+        <div class="app-workspace" id="workspace"{% if page_colors %} style="--acc: {{ page_colors.accent }}; --tint: {{ page_colors.tint }};"{% endif %}>
+            <div id="shellHeader" data-nav-section="{% block nav_section %}dashboard{% endblock %}"{% if page_colors %} data-accent="{{ page_colors.accent }}" data-tint="{{ page_colors.tint }}"{% endif %}>
+                {% block page_header %}
+                <header class="page-heading">
+                    <h1>{% block page_title %}{{ _('Dashboard') }}{% endblock %}</h1>
+                    <p>{% block page_subtitle %}{{ _('Manage, sync and archive your favourite YouTube playlists.') }}{% endblock %}</p>
                 </header>
+                {% endblock %}
 
                 {% if storage_level != 'normal' %}
                 <div class="storage-alert storage-alert-{{ storage_level }}" role="alert">
@@ -128,10 +115,7 @@
             <main class="app-content">
                 <section class="active-downloads d-none" id="activeDownloads">
                     <div class="active-downloads-header">
-                        <div>
-                            <span class="eyebrow">{{ _('Background tasks') }}</span>
-                            <h2>{{ _('Downloading') }}</h2>
-                        </div>
+                        <h2>{{ _('Downloading') }}</h2>
                         <button class="btn icon-btn" type="button" id="activeDownloadsRefresh" title="{{ _('Refresh') }}">
                             <i class="bi bi-arrow-clockwise"></i>
                         </button>
@@ -148,8 +132,7 @@
                     <img class="app-logo" src="{{ url_for('static', path='img/logo.svg') }}?v={{ asset_version }}" alt="" aria-hidden="true">
                 </span>
                 <span class="brand-copy">
-                    <strong>YT Playlist</strong>
-                    <span>Archiver</span>
+                    <strong>{{ app_name }}</strong>
                 </span>
             </a>
             {{ language_switch() }}
@@ -168,58 +151,50 @@
     </div>
 
     <section class="global-player-bar d-none" id="globalPlayerBar" aria-label="{{ _('Music player') }}">
-        <div class="global-player-inner">
-            <div class="global-player-cover">
-                <img src="{{ url_for('static', path='img/logo.svg') }}?v={{ asset_version }}" alt="" aria-hidden="true">
-            </div>
-            <div class="global-player-main">
-                <div class="global-player-meta">
-                    <span>{{ _('Now playing:') }}</span>
-                    <strong id="globalPlayerTitle">{{ _('No track selected') }}</strong>
-                </div>
-                <div class="global-player-controls">
-                    <div class="global-player-actions">
-                        <button class="player-icon-btn transport-btn" type="button" id="globalPlayerPrev" title="{{ _('Previous') }}">
-                            <i class="bi bi-skip-start-fill"></i>
-                        </button>
-                        <button class="player-icon-btn play-toggle-btn" type="button" id="globalPlayerPlayPause" title="{{ _('Play / pause') }}">
-                            <i class="bi bi-play-fill"></i>
-                        </button>
-                        <button class="player-icon-btn transport-btn" type="button" id="globalPlayerNext" title="{{ _('Next') }}">
-                            <i class="bi bi-skip-end-fill"></i>
-                        </button>
-                    </div>
-                    <div class="player-timeline">
-                        <input class="player-range" id="globalPlayerSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="{{ _('Playback position') }}">
-                        <div class="player-time-row">
-                            <span id="globalPlayerCurrentTime">0:00</span>
-                            <span id="globalPlayerDuration">0:00</span>
-                        </div>
-                    </div>
-                    <div class="player-volume">
-                        <button class="player-icon-btn volume-icon" type="button" id="globalPlayerMute" title="{{ _('Mute') }}">
-                            <i class="bi bi-volume-up-fill"></i>
-                        </button>
-                        <input class="player-range volume-range" id="globalPlayerVolume" type="range" min="0" max="1" value="1" step="0.01" aria-label="{{ _('Volume') }}">
-                    </div>
-                    <div class="player-mode-actions">
-                        <button class="player-icon-btn mode-btn" type="button" id="globalPlayerShuffle" title="{{ _('Shuffle') }}">
-                            <i class="bi bi-shuffle"></i>
-                        </button>
-                        <button class="player-icon-btn mode-btn" type="button" id="globalPlayerRepeat" title="{{ _('Repeat current track') }}">
-                            <i class="bi bi-repeat-1"></i>
-                        </button>
-                        <button class="player-icon-btn mode-btn" type="button" id="globalPlayerAutoNext" title="{{ _('Auto-play next') }}">
-                            <i class="bi bi-skip-forward"></i>
-                        </button>
-                        <button class="player-icon-btn" type="button" id="globalPlayerClose" title="{{ _('Close player') }}" aria-label="{{ _('Close player') }}">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-            <audio id="globalPlayerMedia" preload="metadata"></audio>
+        <div class="player-track">
+            <span class="cover" id="globalPlayerCover"><i class="bi bi-music-note"></i></span>
+            <span class="player-track-copy">
+                <strong id="globalPlayerTitle">{{ _('No track selected') }}</strong>
+                <a class="d-none" id="globalPlayerPlaylist" href="/"></a>
+            </span>
         </div>
+        <div class="player-center">
+            <div class="player-transport">
+                <button class="player-icon-btn mode-btn" type="button" id="globalPlayerShuffle" title="{{ _('Shuffle') }}" aria-label="{{ _('Shuffle') }}">
+                    <i class="bi bi-shuffle"></i>
+                </button>
+                <button class="player-icon-btn" type="button" id="globalPlayerPrev" title="{{ _('Previous') }}" aria-label="{{ _('Previous') }}">
+                    <i class="bi bi-skip-start-fill"></i>
+                </button>
+                <button class="player-icon-btn play-toggle-btn" type="button" id="globalPlayerPlayPause" title="{{ _('Play / pause') }}" aria-label="{{ _('Play / pause') }}">
+                    <i class="bi bi-play-fill"></i>
+                </button>
+                <button class="player-icon-btn" type="button" id="globalPlayerNext" title="{{ _('Next') }}" aria-label="{{ _('Next') }}">
+                    <i class="bi bi-skip-end-fill"></i>
+                </button>
+                <button class="player-icon-btn mode-btn" type="button" id="globalPlayerRepeat" title="{{ _('Repeat current track') }}" aria-label="{{ _('Repeat current track') }}">
+                    <i class="bi bi-repeat-1"></i>
+                </button>
+            </div>
+            <div class="player-timeline">
+                <span id="globalPlayerCurrentTime">0:00</span>
+                <input class="player-range" id="globalPlayerSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="{{ _('Playback position') }}">
+                <span id="globalPlayerDuration">0:00</span>
+            </div>
+        </div>
+        <div class="player-side">
+            <button class="player-icon-btn mode-btn" type="button" id="globalPlayerAutoNext" title="{{ _('Auto-play next') }}" aria-label="{{ _('Auto-play next') }}">
+                <i class="bi bi-skip-forward"></i>
+            </button>
+            <button class="player-icon-btn" type="button" id="globalPlayerMute" title="{{ _('Mute') }}" aria-label="{{ _('Mute') }}">
+                <i class="bi bi-volume-up-fill"></i>
+            </button>
+            <input class="player-range volume-range" id="globalPlayerVolume" type="range" min="0" max="1" value="1" step="0.01" aria-label="{{ _('Volume') }}">
+            <button class="player-icon-btn" type="button" id="globalPlayerClose" title="{{ _('Close player') }}" aria-label="{{ _('Close player') }}">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <audio id="globalPlayerMedia" preload="metadata"></audio>
     </section>
     {% endif %}
 

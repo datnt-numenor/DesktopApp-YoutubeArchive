@@ -1,14 +1,13 @@
 {% extends "base.html" %}
 
 {% block nav_section %}history{% endblock %}
-{% block page_eyebrow %}{{ _('Sync log') }}{% endblock %}
 {% block page_title %}{{ _('History') }}{% endblock %}
 {% block page_subtitle %}{{ _('Results of the automatic syncs in the last 30 days.') }}{% endblock %}
 
 {% macro history_pagination(position) %}
 {% if history.total_pages > 1 %}
 <nav class="history-pagination history-pagination-{{ position }}" aria-label="{{ _('History pages') }}">
-    {% if previous_url %}<a class="btn btn-ghost page-step" href="{{ previous_url }}" rel="prev"><i class="bi bi-chevron-left"></i><span>{{ _('Previous page') }}</span></a>{% else %}<span class="btn btn-ghost page-step is-disabled" aria-disabled="true"><i class="bi bi-chevron-left"></i><span>{{ _('Previous page') }}</span></span>{% endif %}
+    {% if previous_url %}<a class="btn btn-line page-step" href="{{ previous_url }}" rel="prev"><i class="bi bi-chevron-left"></i><span>{{ _('Previous page') }}</span></a>{% else %}<span class="btn btn-line page-step is-disabled" aria-disabled="true"><i class="bi bi-chevron-left"></i><span>{{ _('Previous page') }}</span></span>{% endif %}
     <div class="history-page-center">
         <span>{{ _('Page {page} / {total}', page=history.page, total=history.total_pages) }}</span>
         <form class="history-page-jump js-history-page-jump" method="get" action="/history" data-total-pages="{{ history.total_pages }}">
@@ -19,10 +18,10 @@
             {% if selected_list %}<input type="hidden" name="show" value="{{ selected_list }}">{% endif %}
             <label class="visually-hidden" for="historyPage{{ position }}">{{ _('Go to page') }}</label>
             <input class="form-control history-page-input" id="historyPage{{ position }}" name="page" type="number" min="1" max="{{ history.total_pages }}" value="{{ history.page }}" inputmode="numeric" required>
-            <button class="btn btn-ghost" type="submit">{{ _('Go') }}</button>
+            <button class="btn btn-line" type="submit">{{ _('Go') }}</button>
         </form>
     </div>
-    {% if next_url %}<a class="btn btn-ghost page-step" href="{{ next_url }}" rel="next"><span>{{ _('Next page') }}</span><i class="bi bi-chevron-right"></i></a>{% else %}<span class="btn btn-ghost page-step is-disabled" aria-disabled="true"><span>{{ _('Next page') }}</span><i class="bi bi-chevron-right"></i></span>{% endif %}
+    {% if next_url %}<a class="btn btn-line page-step" href="{{ next_url }}" rel="next"><span>{{ _('Next page') }}</span><i class="bi bi-chevron-right"></i></a>{% else %}<span class="btn btn-line page-step is-disabled" aria-disabled="true"><span>{{ _('Next page') }}</span><i class="bi bi-chevron-right"></i></span>{% endif %}
 </nav>
 {% endif %}
 {% endmacro %}
@@ -30,7 +29,7 @@
 {% block content %}
 {% set status_labels = {'COMPLETED': _('Succeeded'), 'PARTIAL': _('Partly failed'), 'RUNNING': _('Running'), 'FAILED': _('Failed')} %}
 <section class="history-page">
-    <form class="dash-card history-filters" method="get" action="/history">
+    <form class="history-filters" method="get" action="/history">
         <label>
             <span>{{ _('From') }}</span>
             <input class="form-control" type="date" name="date_from" value="{{ filters.date_from }}" max="{{ filters.date_to }}">
@@ -60,37 +59,36 @@
             </select>
         </label>
         <div class="history-filter-actions">
-            <button class="btn btn-gradient" type="submit"><i class="bi bi-funnel"></i><span>{{ _('Filter') }}</span></button>
-            <a class="btn btn-ghost" href="/history">{{ _('Reset') }}</a>
+            <button class="btn btn-accent" type="submit"><i class="bi bi-funnel"></i><span>{{ _('Filter') }}</span></button>
+            <a class="btn btn-line" href="/history">{{ _('Reset') }}</a>
         </div>
     </form>
 
     {% set list_titles = {'failed': _('Download errors'), 'unavailable': _('Removed or private videos')} %}
     <div class="history-summary" aria-label="{{ _('History summary') }}">
-        <article class="dash-card"><span class="sync-total-icon tone-info"><i class="bi bi-arrow-repeat"></i></span><span><strong>{{ history.total_runs }}</strong><small>{{ _('Automatic syncs') }}</small></span></article>
-        <article class="dash-card"><span class="sync-total-icon tone-success"><i class="bi bi-cloud-check"></i></span><span><strong>{{ history.downloaded_count }}</strong><small>{{ _('Successful downloads') }}</small></span></article>
-        {% for name, count, icon, tone in [('failed', history.failed_count, 'bi-exclamation-triangle', 'tone-warning'), ('unavailable', history.unavailable_count, 'bi-cloud-slash', 'tone-danger')] %}
+        <div class="history-stat"><strong>{{ history.total_runs }}</strong><span><i class="bi bi-arrow-repeat"></i>{{ _('Automatic syncs') }}</span></div>
+        <div class="history-stat"><strong>{{ history.downloaded_count }}</strong><span><i class="bi bi-cloud-check"></i>{{ _('Successful downloads') }}</span></div>
+        {% for name, count, icon in [('failed', history.failed_count, 'bi-exclamation-triangle'), ('unavailable', history.unavailable_count, 'bi-slash-circle')] %}
         {% if count %}
-        <a class="dash-card history-stat-link {{ 'is-active' if selected_list == name else '' }}" href="{{ list_urls[name] }}" aria-expanded="{{ 'true' if selected_list == name else 'false' }}" title="{{ _('Show the songs') }}">
-            <span class="sync-total-icon {{ tone }}"><i class="bi {{ icon }}"></i></span>
-            <span><strong>{{ count }}</strong><small>{{ list_titles[name] }}</small></span>
-            <i class="bi bi-chevron-down history-stat-chevron" aria-hidden="true"></i>
+        <a class="history-stat history-stat-link {{ 'is-active' if selected_list == name else '' }}" href="{{ list_urls[name] }}" aria-expanded="{{ 'true' if selected_list == name else 'false' }}" title="{{ _('Show the songs') }}">
+            <strong>{{ count }}</strong>
+            <span><i class="bi {{ icon }}"></i>{{ list_titles[name] }}<i class="bi bi-chevron-down history-stat-chevron" aria-hidden="true"></i></span>
         </a>
         {% else %}
-        <article class="dash-card"><span class="sync-total-icon {{ tone }}"><i class="bi {{ icon }}"></i></span><span><strong>0</strong><small>{{ list_titles[name] }}</small></span></article>
+        <div class="history-stat"><strong>0</strong><span><i class="bi {{ icon }}"></i>{{ list_titles[name] }}</span></div>
         {% endif %}
         {% endfor %}
     </div>
 
     {% if selected_list %}
-    <section class="dash-card history-event-list" aria-label="{{ list_titles[selected_list] }}">
+    <section class="panel history-event-list" aria-label="{{ list_titles[selected_list] }}">
         <div class="history-event-list-head">
             <h3>{{ list_titles[selected_list] }} <span>{{ _('{count} errors', count=event_list.total) if selected_list == 'failed' else _('{count} videos', count=event_list.total) }}</span></h3>
             <a class="row-icon-btn" href="{{ close_list_url }}" title="{{ _('Close') }}" aria-label="{{ _('Close') }}"><i class="bi bi-x-lg"></i></a>
         </div>
         {% for event in event_list.events %}
         <div class="sync-history-event {{ 'download_failed' if selected_list == 'failed' else 'unavailable' }}">
-            <i class="bi {{ 'bi-exclamation-triangle-fill' if selected_list == 'failed' else 'bi-cloud-slash-fill' }}"></i>
+            <i class="bi {{ 'bi-exclamation-triangle-fill' if selected_list == 'failed' else 'bi-slash-circle' }}"></i>
             <span>
                 <strong>{{ event.video_title }}</strong>
                 <small>{{ event.yt_video_id }} · {{ event.playlist_title }} · {{ event.date_label }} {{ event.time_label }}{% if event.message %} · {{ event.message|tr_text }}{% endif %}</small>
@@ -109,21 +107,19 @@
 
     <div class="history-groups">
         {% for group in history.groups %}
-        <section class="dash-card history-day" id="historyDay{{ loop.index }}">
-            <div class="history-day-head">
-                <div class="history-day-date">
-                    <h3>{{ weekday_names[group.weekday_index] }}, {{ group.date_label }}</h3>
-                    <span>{{ _('{count} syncs', count=group.run_count) }}</span>
-                </div>
-                <div class="history-day-counts">
-                    <span class="history-day-chip {{ 'tone-success' if group.downloaded_count else 'is-zero' }}"><i class="bi bi-cloud-check"></i>{{ _('{count} downloaded', count=group.downloaded_count) }}</span>
-                    <span class="history-day-chip {{ 'tone-warning' if group.failed_count else 'is-zero' }}"><i class="bi bi-exclamation-triangle"></i>{{ _('{count} errors', count=group.failed_count) }}</span>
-                    <span class="history-day-chip {{ 'tone-danger' if group.unavailable_count else 'is-zero' }}"><i class="bi bi-cloud-slash"></i>{{ _('{count} removed', count=group.unavailable_count) }}</span>
-                </div>
-                <button class="day-toggle js-history-day-toggle" type="button" aria-expanded="false" aria-controls="historyDayBody{{ loop.index }}" title="{{ _('Show the syncs of this day') }}" aria-label="{{ _('Show the syncs of this day') }}">
-                    <i class="bi bi-chevron-down"></i>
-                </button>
-            </div>
+        <section class="history-day" id="historyDay{{ loop.index }}">
+            <button class="history-day-head js-history-day-toggle" type="button" aria-expanded="false" aria-controls="historyDayBody{{ loop.index }}" title="{{ _('Show the syncs of this day') }}">
+                <span class="history-day-date">
+                    <strong>{{ weekday_names[group.weekday_index] }}, {{ group.date_label }}</strong>
+                    <small>{{ _('{count} syncs', count=group.run_count) }}</small>
+                </span>
+                <span class="history-day-counts">
+                    <span class="stat {{ 'tone-success' if group.downloaded_count else 'is-zero' }}"><i class="bi bi-cloud-check"></i>{{ _('{count} downloaded', count=group.downloaded_count) }}</span>
+                    <span class="stat {{ 'tone-warning' if group.failed_count else 'is-zero' }}"><i class="bi bi-exclamation-triangle"></i>{{ _('{count} errors', count=group.failed_count) }}</span>
+                    <span class="stat {{ 'tone-danger' if group.unavailable_count else 'is-zero' }}"><i class="bi bi-slash-circle"></i>{{ _('{count} removed', count=group.unavailable_count) }}</span>
+                </span>
+                <i class="bi bi-chevron-down" aria-hidden="true"></i>
+            </button>
             <div class="history-day-body" id="historyDayBody{{ loop.index }}" aria-hidden="true" inert>
                 <div class="sync-run-list">
                     {% for run in group.runs %}
@@ -156,7 +152,7 @@
                             <div class="sync-history-event {{ event.event_type|lower }}">
                                 {% if event.event_type == 'DOWNLOADED' %}<i class="bi bi-check-circle-fill"></i>
                                 {% elif event.event_type == 'DOWNLOAD_FAILED' %}<i class="bi bi-exclamation-triangle-fill"></i>
-                                {% else %}<i class="bi bi-cloud-slash-fill"></i>{% endif %}
+                                {% else %}<i class="bi bi-slash-circle"></i>{% endif %}
                                 <span><strong>{{ event.video_title }}</strong><small>{{ event.yt_video_id }}{% if event.message %} · {{ event.message|tr_text }}{% endif %}</small></span>
                             </div>
                             {% else %}
@@ -169,7 +165,7 @@
             </div>
         </section>
         {% else %}
-        <div class="dash-card history-empty">
+        <div class="history-empty">
             <i class="bi bi-clock-history"></i>
             <h3>{{ _('No matching history') }}</h3>
             <p>{{ _('No automatic sync was found for the chosen dates and filters.') }}</p>

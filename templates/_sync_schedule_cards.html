@@ -7,9 +7,8 @@
     'skipped': (_('Skipped'), 'warning', 'bi-skip-forward'),
     'running': (_('Running'), 'info', 'bi-arrow-repeat'),
 } %}
-    <article class="dash-card settings-card" id="syncScheduleCard"{% if schedule_loading %} data-loading="true" data-error-text="{{ _('Could not load the sync schedule.') }}" data-retry-text="{{ _('Try again') }}" data-loading-text="{{ _('Loading the sync schedule…') }}"{% endif %}>
+    <article class="settings-card" id="syncScheduleCard"{% if schedule_loading %} data-loading="true" data-error-text="{{ _('Could not load the sync schedule.') }}" data-retry-text="{{ _('Try again') }}" data-loading-text="{{ _('Loading the sync schedule…') }}"{% endif %}>
         <header class="settings-card-head">
-            <span class="settings-card-icon tone-violet"><i class="bi bi-clock"></i></span>
             <div>
                 <h2>{{ _('Daily MP3 sync time') }}</h2>
                 <p>{{ _('Schedule an automatic MP3 sync of your saved playlists.') }}</p>
@@ -19,19 +18,16 @@
         <form id="syncScheduleForm" class="settings-form" data-installed="{{ 'true' if scheduled_sync else 'false' }}">
             <div class="settings-time-row">
                 <label class="form-label" for="syncTime">{{ _('Run time') }}</label>
-                <div class="input-with-icon">
-                    <input class="form-control" id="syncTime" type="time" value="{{ scheduled_sync.time if scheduled_sync else '12:00' }}" required{% if schedule_loading %} disabled{% endif %}>
-                    <i class="bi bi-clock" aria-hidden="true"></i>
-                </div>
+                <input class="form-control" id="syncTime" type="time" value="{{ scheduled_sync.time if scheduled_sync else '12:00' }}" required{% if schedule_loading %} disabled{% endif %}>
             </div>
 
             {% if schedule_loading %}
-            <div class="settings-inset settings-empty" data-schedule-status role="status">
+            <div class="settings-empty" data-schedule-status role="status">
                 <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                 <span data-schedule-status-text>{{ _('Loading the sync schedule…') }}</span>
             </div>
             {% elif scheduled_sync %}
-            <div class="settings-inset schedule-info">
+            <div class="schedule-info">
                 <div class="schedule-next">
                     <span class="schedule-next-icon"><i class="bi bi-calendar3"></i></span>
                     <div>
@@ -82,7 +78,7 @@
             </p>
             {% endif %}
 
-            <button class="btn btn-gradient btn-block" type="submit"{% if schedule_loading %} disabled{% endif %}>
+            <button class="btn btn-accent" type="submit"{% if schedule_loading %} disabled{% endif %}>
                 {% if schedule_loading or scheduled_sync %}
                 <i class="bi bi-floppy"></i><span>{{ _('Save changes') }}</span>
                 {% else %}
@@ -92,9 +88,8 @@
         </form>
     </article>
 
-    <article class="dash-card settings-card" id="syncStatusCard">
+    <article class="settings-card" id="syncStatusCard">
         <header class="settings-card-head">
-            <span class="settings-card-icon tone-cyan"><i class="bi bi-arrow-repeat"></i></span>
             <div>
                 <h2>{{ _('Sync status') }}</h2>
                 <p>{{ _('Result and statistics of the latest sync.') }}</p>
@@ -102,13 +97,13 @@
         </header>
 
         {% if schedule_loading %}
-        <div class="settings-inset settings-empty" data-schedule-status role="status">
+        <div class="settings-empty" data-schedule-status role="status">
             <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
             <span data-schedule-status-text>{{ _('Loading the sync schedule…') }}</span>
         </div>
         {% elif scheduled_sync and scheduled_sync.sync_status %}
         {% set status_info = sync_status_labels.get(scheduled_sync.sync_status, (scheduled_sync.sync_status|capitalize, 'info', 'bi-info-lg')) %}
-        <div class="settings-inset sync-health">
+        <div class="sync-health">
             <div class="sync-health-main">
                 <span class="sync-health-badge tone-{{ status_info[1] }}"><i class="bi {{ status_info[2] }}"></i></span>
                 <div>
@@ -120,20 +115,9 @@
                     </span>
                 </div>
             </div>
-            <div class="sync-health-side">
-                <div>
-                    <strong>{{ scheduled_sync.sync_succeeded_count + scheduled_sync.sync_partial_count }}</strong>
-                    <small>{{ _('playlists synced') }}</small>
-                </div>
-                <div>
-                    <strong>{{ scheduled_sync.sync_failed_count }}</strong>
-                    <small>{{ _('failed') }}</small>
-                </div>
-            </div>
         </div>
 
-        <h3 class="settings-subheading">{{ _('Result summary') }}</h3>
-        <div class="settings-inset result-summary">
+        <div class="result-summary">
             <div class="result-item tone-success">
                 <i class="bi bi-check-circle"></i>
                 <span><small>{{ _('Completed') }}</small><strong>{{ _('{count} playlists', count=scheduled_sync.sync_succeeded_count) }}</strong></span>
@@ -156,7 +140,7 @@
         </div>
         {% endif %}
         {% else %}
-        <div class="settings-inset settings-empty">
+        <div class="settings-empty">
             <i class="bi bi-hourglass-split"></i>
             <span>{{ _('No automatic sync result has been recorded yet.') }}</span>
         </div>

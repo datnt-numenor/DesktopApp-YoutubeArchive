@@ -26,14 +26,15 @@ from main import app
 HOST = "127.0.0.1"
 PREFERRED_PORT = 8765
 APP_USER_MODEL_ID = "DesktopYouTubeArchive.LocalApp"
-ICON_PATH = Path(__file__).resolve().parent / "static" / "img" / "logo-transparent-v2.ico"
+APP_TITLE = "Tuneshelf"
+ICON_PATH = Path(__file__).resolve().parent / "static" / "img" / "tuneshelf.ico"
 AUTH_WINDOW_WIDTH = 900
 AUTH_WINDOW_HEIGHT = 650
 AUTH_WINDOW_MIN_SIZE = (760, 560)
 SERVER_RESTART_DELAY_SECONDS = 1.0
 DESKTOP_LOG_PATH = LOCAL_DATA_DIR / "logs" / "desktop.log"
 INSTANCE_LOCK_PATH = LOCAL_DATA_DIR / "desktop.lock"
-ALREADY_RUNNING_MESSAGE = "Desktop YouTube Archive đang chạy. Hãy dùng cửa sổ đang mở."
+ALREADY_RUNNING_MESSAGE = f"{APP_TITLE} đang chạy. Hãy dùng cửa sổ đang mở."
 AUTH_PATHS = {"/login"}
 logger = logging.getLogger("desktop")
 
@@ -69,7 +70,7 @@ def acquire_single_instance_lock(path: Path = INSTANCE_LOCK_PATH) -> BinaryIO | 
 
 def show_already_running_message() -> None:
     if sys.platform == "win32":
-        ctypes.windll.user32.MessageBoxW(None, ALREADY_RUNNING_MESSAGE, "Desktop YouTube Archive", 0x40)
+        ctypes.windll.user32.MessageBoxW(None, ALREADY_RUNNING_MESSAGE, APP_TITLE, 0x40)
     else:  # pragma: no cover - desktop target is Windows
         print(ALREADY_RUNNING_MESSAGE, file=sys.stderr)
 
@@ -208,7 +209,7 @@ def bind_window_mode_changes(window: webview.Window, screen: object | None) -> N
 def open_desktop_window(url: str) -> None:
     primary_screen = webview.screens[0] if webview.screens else None
     window = webview.create_window(
-        "Desktop YouTube Archive",
+        APP_TITLE,
         url,
         width=AUTH_WINDOW_WIDTH,
         height=AUTH_WINDOW_HEIGHT,

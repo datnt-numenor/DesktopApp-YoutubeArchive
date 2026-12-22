@@ -1,29 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
-  <title id="title">YT Playlist Archiver logo</title>
-  <desc id="desc">A neon cyan and pink play mark for the dark playlist archive interface.</desc>
-  <defs>
-    <linearGradient id="bg" x1="8" y1="6" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#101722"/>
-      <stop offset=".55" stop-color="#171425"/>
-      <stop offset="1" stop-color="#0a0d14"/>
-    </linearGradient>
-    <linearGradient id="neon" x1="10" y1="12" x2="56" y2="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#28f0ff"/>
-      <stop offset=".52" stop-color="#7f7cff"/>
-      <stop offset="1" stop-color="#f25cff"/>
-    </linearGradient>
-    <filter id="glow" x="-35%" y="-35%" width="170%" height="170%">
-      <feGaussianBlur stdDeviation="2.4" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#bg)"/>
-  <rect x="6.5" y="6.5" width="51" height="51" rx="12" fill="none" stroke="url(#neon)" stroke-width="2.2" opacity=".92"/>
-  <path d="M15 22.5c0-3 2.4-5.5 5.5-5.5h23c3.1 0 5.5 2.5 5.5 5.5v19c0 3-2.4 5.5-5.5 5.5h-23c-3.1 0-5.5-2.5-5.5-5.5z" fill="#0d111b" stroke="url(#neon)" stroke-width="2" filter="url(#glow)"/>
-  <path d="M28 26.5v11l9.5-5.5z" fill="url(#neon)" filter="url(#glow)"/>
-  <path d="M17.5 42.5h29" stroke="url(#neon)" stroke-width="2.3" stroke-linecap="round" opacity=".82"/>
-  <text x="13.5" y="18.5" fill="#28f0ff" font-family="Arial, Helvetica, sans-serif" font-size="9" font-weight="800" letter-spacing=".6">YTP</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<title>Tuneshelf</title>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#2f7a5c"/><stop offset="1" stop-color="#0b3326"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a9dcae"/><stop offset=".7" stop-color="#eef3d2"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f3ead2"/><stop offset="1" stop-color="#dccb9c"/></linearGradient>
+<filter id="shadow" x="-20%" y="-20%" width="150%" height="150%"><feDropShadow dx="3" dy="6" stdDeviation="6" flood-color="#000" flood-opacity=".45"/></filter>
+</defs>
+<rect width="256" height="256" rx="58" fill="url(#bg)"/><rect x="2" y="2" width="252" height="252" rx="56" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"/>
+<g filter="url(#shadow)" transform="rotate(16 128 210)">
+<svg x="66" y="44" width="136" height="136" viewBox="0 0 160 160"><rect width="160" height="160" fill="url(#sea)"/><path d="M0 108q40-14 80 0t80 0v52H0z" fill="#a8935c"/><path d="M0 130q40-12 80 0t80 0v30H0z" fill="#75643a"/></svg>
+<rect x="67" y="45" width="134" height="134" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+</g>
+<g filter="url(#shadow)" transform="rotate(3 128 210)">
+<svg x="58" y="54" width="138" height="138" viewBox="0 0 160 160"><rect width="160" height="160" fill="#d5ecd8"/><path d="M0 98l46-52 36 40 30-26 48 48v52H0z" fill="#86c29a"/><path d="M0 128l38-34 42 30 38-24 42 30v30H0z" fill="#3d8464"/></svg>
+<rect x="59" y="55" width="136" height="136" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>
+</g>
+<g filter="url(#shadow)" transform="rotate(-10 128 210)">
+<svg x="50" y="68" width="142" height="142" viewBox="0 0 160 160"><rect width="160" height="160" fill="url(#sky)"/><circle cx="98" cy="70" r="33" fill="#fffdf0"/><path d="M0 100q40-24 82-7t78-10v77H0z" fill="#5fae7f"/><path d="M0 122q44-24 88-6t72-8v52H0z" fill="#2f7a5c"/><path d="M0 143q52-18 96-3t64-5v25H0z" fill="#134534"/></svg>
+<rect x="51" y="69" width="140" height="140" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>
+<circle cx="121" cy="139" r="33" fill="#fff" opacity=".95"/>
+<path d="M111 121.500a3 3 0 014.500-2.600l28 17.500a3 3 0 010 5.200l-28 17.500a3 3 0 01-4.500-2.600z" fill="#134534"/>
+</g>
 </svg>
