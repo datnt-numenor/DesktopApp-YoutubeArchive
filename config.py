@@ -57,7 +57,7 @@ def sqlite_path_from_url(database_url: str) -> Path | None:
 
 
 class Settings(BaseSettings):
-    app_name: str = "Desktop YouTube Archive"
+    app_name: str = "Tuneshelf"
     secret_key: str = "change-me-in-production-min-32-chars"
     auth_cookie_name: str = "ytarchive_session"
     auth_cookie_max_age_seconds: int = 60 * 60 * 24 * 7

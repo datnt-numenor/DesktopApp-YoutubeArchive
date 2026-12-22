@@ -36,7 +36,7 @@ Register-ScheduledTask `
     -Trigger $trigger `
     -Principal $principal `
     -Settings $settings `
-    -Description "Sync enabled YouTube Archive playlists and download new MP3 files every day at $Time." `
+    -Description "Sync enabled Tuneshelf playlists and download new MP3 files every day at $Time." `
     -Force | Out-Null
 
 Write-Output "Installed task: $taskName"

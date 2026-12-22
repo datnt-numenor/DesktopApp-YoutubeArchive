@@ -192,8 +192,8 @@ async def test_interrupted_run_is_detected_and_success_sends_recovery(monkeypatc
     assert states[-1]["recovered_interrupted_count"] == 1
     assert states[-1]["consecutive_failures"] == 0
     assert len(notifications) == 2
-    assert notifications[0][0] == "YouTube Archive sync was interrupted"
-    assert notifications[1][0] == "YouTube Archive sync recovered"
+    assert notifications[0][0] == "Tuneshelf sync was interrupted"
+    assert notifications[1][0] == "Tuneshelf sync recovered"
 
 
 def test_main_persists_and_notifies_last_resort_startup_failure(monkeypatch) -> None:

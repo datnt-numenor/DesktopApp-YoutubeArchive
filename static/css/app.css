@@ -1,4 +1,4 @@
-/* YT Playlist Archiver: near-black theme whose colour comes from cover art.
+/* Tuneshelf: near-black theme whose colour comes from cover art.
    --acc and --tint are set per page (#workspace) and per playing song (#globalPlayerBar); see
    cover_color.py for how they are picked. Everything else stays neutral.
    Order: tokens, base, shell, shared components, pages, player, responsive. */
@@ -14,7 +14,7 @@
     --line: #2e2e2e;
     --line-strong: #6b6b6b;
     --on-acc: #121212;
-    --acc: #ff9a6b;
+    --acc: #a9dcae;
     --tint: #404040;
     --green: #6fd69a;
     --yellow: #ffcf5c;
@@ -111,13 +111,13 @@ body.has-player-bar .app-sidebar {
 
 .app-logo {
     display: block;
-    height: 34px;
-    width: 34px;
+    height: 40px;
+    width: 40px;
 }
 
 .brand-copy {
     display: grid;
-    font-size: 1rem;
+    font-size: 1.2rem;
     font-weight: 800;
     line-height: 1.2;
 }

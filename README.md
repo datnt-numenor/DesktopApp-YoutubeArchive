@@ -1,6 +1,6 @@
-# DesktopApp-YoutubeArchive
+# Tuneshelf
 
-Ứng dụng desktop chạy cục bộ để lưu metadata playlist YouTube, phát và tải
+Tuneshelf là ứng dụng desktop chạy cục bộ để lưu metadata playlist YouTube, phát và tải
 nhạc MP3 về máy cá nhân. Giao diện và các luồng nghiệp vụ được kế thừa từ
 YouTube Playlist Archiver, nhưng bản này không cần PostgreSQL, Redis, Celery,
 S3/R2, Docker hay Cloudflare Tunnel.
