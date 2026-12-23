@@ -22,32 +22,29 @@
             <div class="info-row"><small>{{ _('Current storage folder') }}</small><strong>{{ downloads_dir }}</strong></div>
             {% if topbar_stats.storage_level != 'normal' %}
             <span class="quota-storage-note">
-                <i class="bi bi-exclamation-triangle-fill"></i>
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
                 {{ _('Full, new downloads are paused') if topbar_stats.storage_level == 'full' else _('The library is almost full') }}
             </span>
             {% endif %}
         </div>
         <p class="settings-note">{{ _('Up to {count} playlists can be archived.', count=playlist_quota) }}</p>
-        <button class="btn btn-line" type="button" id="openStorageFolderButton"><i class="bi bi-folder2-open"></i><span>{{ _('Open the folder in Explorer') }}</span></button>
-    </article>
+        <button class="btn btn-line" type="button" id="openStorageFolderButton"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>{{ _('Open the folder in Explorer') }}</span></button>
 
-    <article class="settings-card" id="orphanCleanupPanel">
-        <header class="settings-card-head">
-            <div>
-                    <h2>{{ _('Unused MP3 files') }}</h2>
-                    <p>{{ _('Deleting a playlist keeps its MP3 files. Find files no playlist uses any more and delete them to free storage.') }}</p>
-                </div>
-            </header>
+        <section class="settings-subsection" id="orphanCleanupPanel">
+            <h3>{{ _('Unused MP3 files') }}</h3>
+            <p class="settings-note">{{ _('Deleting a playlist keeps its MP3 files. Find files no playlist uses any more and delete them to free storage.') }}</p>
             <button class="btn btn-line" type="button" id="findOrphansButton">
-                <i class="bi bi-search"></i><span>{{ _('Find unused files') }}</span>
+                <i class="bi bi-search" aria-hidden="true"></i><span>{{ _('Find unused files') }}</span>
             </button>
-        <div class="mt-3 d-none" id="orphanResult">
-            <div class="small" id="orphanSummary"></div>
-            <ul class="small text-muted mt-2 mb-0" id="orphanList"></ul>
-            <button class="btn btn-line mt-3 d-none" type="button" id="deleteOrphansButton">
-                <i class="bi bi-trash3 me-1"></i><span>{{ _('Delete unused files') }}</span>
-            </button>
-        </div>
+            {# Always rendered: a live region that appears together with its text is not announced. #}
+            <p id="orphanSummary" role="status"></p>
+            <div class="d-none" id="orphanResult">
+                <ul class="small text-muted" id="orphanList"></ul>
+                <button class="btn btn-line" type="button" id="deleteOrphansButton">
+                    <i class="bi bi-trash3" aria-hidden="true"></i><span>{{ _('Delete unused files') }}</span>
+                </button>
+            </div>
+        </section>
     </article>
 
     <article class="settings-card" id="ytDlpStatusPanel">
@@ -59,18 +56,19 @@
         </header>
         <div class="info-rows">
             <div class="info-row"><small>{{ _('Current version') }}</small><strong id="ytDlpInstalledVersion">{{ yt_dlp_status.installed_version or _('Not installed') }}</strong></div>
-            <div class="info-row"><small>{{ _('Update status') }}</small><strong class="status-dot-label {{ 'is-error' if yt_dlp_status.last_error else '' }}"><span id="ytDlpUpdateResult">{{ _('Check failed') if yt_dlp_status.last_error else _('Ready') }}</span></strong></div>
+            <div class="info-row"><small>{{ _('Update status') }}</small><strong class="status-dot-label {{ 'is-error' if yt_dlp_status.last_error else '' }}"><span id="ytDlpUpdateResult" role="status">{{ _('Check failed') if yt_dlp_status.last_error else _('Ready') }}</span></strong></div>
         </div>
-        <p class="settings-note">
-            <span id="ytDlpLastCheck">{% if yt_dlp_status.last_successful_check_at %}{{ _('Last check: {time}', time=yt_dlp_status.last_successful_check_at|local_datetime) }}{% else %}{{ _('Not checked yet') }}{% endif %}</span><br>
-            <span id="ytDlpLastUpdated">{% if yt_dlp_status.last_updated_at %}{{ _('Last updated: {time}', time=yt_dlp_status.last_updated_at|local_datetime) }}{% else %}{{ _('No update has completed yet.') }}{% endif %}</span><br>
-            <span id="ytDlpPreviousVersion">{% if yt_dlp_status.previous_version %}{{ _('Previous version: {version}', version=yt_dlp_status.previous_version) }}{% else %}{{ _('No previous version') }}{% endif %}</span>
-        </p>
-        <div class="download-error {{ 'd-none' if not yt_dlp_status.last_error else '' }}" id="ytDlpUpdateError">
-            <i class="bi bi-exclamation-triangle me-1"></i><span>{{ yt_dlp_status.last_error or '' }}</span>
+        <p class="settings-note" id="ytDlpLastCheck">{% if yt_dlp_status.last_successful_check_at %}{{ _('Last check: {time}', time=yt_dlp_status.last_successful_check_at|local_datetime) }}{% else %}{{ _('Not checked yet') }}{% endif %}</p>
+        <details class="settings-details">
+            <summary>{{ _('Update details') }}</summary>
+            <p id="ytDlpLastUpdated">{% if yt_dlp_status.last_updated_at %}{{ _('Last updated: {time}', time=yt_dlp_status.last_updated_at|local_datetime) }}{% else %}{{ _('No update has completed yet.') }}{% endif %}</p>
+            <p id="ytDlpPreviousVersion">{% if yt_dlp_status.previous_version %}{{ _('Previous version: {version}', version=yt_dlp_status.previous_version) }}{% else %}{{ _('No previous version') }}{% endif %}</p>
+        </details>
+        <div class="download-error {{ 'd-none' if not yt_dlp_status.last_error else '' }}" id="ytDlpUpdateError" aria-live="polite">
+            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i><span>{{ yt_dlp_status.last_error or '' }}</span>
         </div>
         <button class="btn btn-line" type="button" id="ytDlpCheckButton">
-            <i class="bi bi-arrow-repeat"></i><span>{{ _('Check for updates now') }}</span>
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i><span>{{ _('Check for updates now') }}</span>
         </button>
     </article>
 
@@ -82,26 +80,35 @@
             </div>
         </header>
         <form id="changePasswordForm" class="settings-form password-form">
-            <div class="password-field">
-                <label class="visually-hidden" for="currentPassword">{{ _('Current password') }}</label>
-                <i class="bi bi-lock" aria-hidden="true"></i>
-                <input class="form-control" id="currentPassword" name="current_password" type="password" placeholder="{{ _('Current password') }}" autocomplete="current-password" required>
-                <button class="password-eye js-toggle-password" type="button" aria-controls="currentPassword" aria-pressed="false" title="{{ _('Show / hide password') }}"><i class="bi bi-eye"></i></button>
+            <div class="form-field">
+                <label for="currentPassword">{{ _('Current password') }}</label>
+                <div class="password-field">
+                    <i class="bi bi-lock" aria-hidden="true"></i>
+                    <input class="form-control" id="currentPassword" name="current_password" type="password" autocomplete="current-password" aria-describedby="currentPasswordError" required>
+                    <button class="password-eye js-toggle-password" type="button" aria-controls="currentPassword" aria-pressed="false" aria-label="{{ _('Show / hide password') }}" title="{{ _('Show / hide password') }}"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                </div>
+                <p class="field-error" id="currentPasswordError" role="alert"></p>
             </div>
-            <div class="password-field">
-                <label class="visually-hidden" for="newPassword">{{ _('New password (at least 8 characters)') }}</label>
-                <i class="bi bi-lock" aria-hidden="true"></i>
-                <input class="form-control" id="newPassword" name="new_password" type="password" minlength="8" placeholder="{{ _('New password (at least 8 characters)') }}" autocomplete="new-password" required>
-                <button class="password-eye js-toggle-password" type="button" aria-controls="newPassword" aria-pressed="false" title="{{ _('Show / hide password') }}"><i class="bi bi-eye"></i></button>
+            <div class="form-field">
+                <label for="newPassword">{{ _('New password (at least 8 characters)') }}</label>
+                <div class="password-field">
+                    <i class="bi bi-lock" aria-hidden="true"></i>
+                    <input class="form-control" id="newPassword" name="new_password" type="password" minlength="8" autocomplete="new-password" aria-describedby="newPasswordError" required>
+                    <button class="password-eye js-toggle-password" type="button" aria-controls="newPassword" aria-pressed="false" aria-label="{{ _('Show / hide password') }}" title="{{ _('Show / hide password') }}"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                </div>
+                <p class="field-error" id="newPasswordError" role="alert"></p>
             </div>
-            <div class="password-field">
-                <label class="visually-hidden" for="confirmNewPassword">{{ _('Confirm new password') }}</label>
-                <i class="bi bi-lock" aria-hidden="true"></i>
-                <input class="form-control" id="confirmNewPassword" type="password" minlength="8" placeholder="{{ _('Confirm new password') }}" autocomplete="new-password" required>
-                <button class="password-eye js-toggle-password" type="button" aria-controls="confirmNewPassword" aria-pressed="false" title="{{ _('Show / hide password') }}"><i class="bi bi-eye"></i></button>
+            <div class="form-field">
+                <label for="confirmNewPassword">{{ _('Confirm new password') }}</label>
+                <div class="password-field">
+                    <i class="bi bi-lock" aria-hidden="true"></i>
+                    <input class="form-control" id="confirmNewPassword" name="confirm_password" type="password" minlength="8" autocomplete="new-password" aria-describedby="confirmNewPasswordError" required>
+                    <button class="password-eye js-toggle-password" type="button" aria-controls="confirmNewPassword" aria-pressed="false" aria-label="{{ _('Show / hide password') }}" title="{{ _('Show / hide password') }}"><i class="bi bi-eye" aria-hidden="true"></i></button>
+                </div>
+                <p class="field-error" id="confirmNewPasswordError" role="alert"></p>
             </div>
             <button class="btn btn-accent" type="submit">
-                <i class="bi bi-key"></i><span>{{ _('Change password') }}</span>
+                <i class="bi bi-key" aria-hidden="true"></i><span>{{ _('Change password') }}</span>
             </button>
         </form>
     </article>
