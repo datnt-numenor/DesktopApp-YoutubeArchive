@@ -796,6 +796,27 @@ def test_sync_schedule_api_reports_a_task_that_is_not_installed(settings_client,
     assert "Install daily sync" in response.text or "Cài đặt đồng bộ hằng ngày" in response.text
 
 
+@pytest.mark.parametrize(
+    ("result", "code", "shown"),
+    [(1, "0x00000001", True), (0, "0x00000000", False), (267009, "0x00041301", False), (267011, "0x00041303", False)],
+)
+def test_sync_schedule_api_shows_the_windows_code_only_for_errors(settings_client, monkeypatch, result, code, shown) -> None:
+    info = windows_scheduler.ScheduledSyncInfo(
+        time="12:00",
+        state="Ready",
+        next_run_time=None,
+        last_run_time="2026-10-20 12:00:03",
+        last_task_result=result,
+        last_task_result_hex=code,
+        sync_status="success",
+    )
+    monkeypatch.setattr(app_module, "get_scheduled_sync_info", lambda: info)
+
+    response = settings_client.get("/api/sync-schedule")
+
+    assert (code in response.text) is shown
+
+
 def test_sync_schedule_api_requires_login() -> None:
     response = TestClient(app_module.app, base_url=LOCAL_BASE_URL).get("/api/sync-schedule")
 

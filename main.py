@@ -94,7 +94,7 @@ from windows_scheduler import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
-ASSET_VERSION = "20261222-tuneshelf-green"
+ASSET_VERSION = "20261223-settings"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:

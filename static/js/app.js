@@ -78,9 +78,31 @@ async function requestJson(url, options = {}) {
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        throw new Error(data.detail || data.message || t("Request failed with {status}", { status: response.status }));
+        const error = new Error(data.detail || data.message || t("Request failed with {status}", { status: response.status }));
+        error.status = response.status;
+        throw error;
     }
     return data;
+}
+
+// Disabling a focused button drops keyboard focus to the page, so give it back afterwards.
+function setButtonBusy(button, busy) {
+    if (!button) return;
+    if (busy) button.dataset.hadFocus = String(document.activeElement === button);
+    button.disabled = busy;
+    button.classList.toggle("is-busy", busy);
+    button.setAttribute("aria-busy", String(busy));
+    if (busy) return;
+    if (button.dataset.hadFocus === "true" && document.activeElement === document.body) button.focus();
+    delete button.dataset.hadFocus;
+}
+
+function setFieldError(input, message) {
+    const error = document.getElementById(`${input?.id}Error`);
+    if (!error) return;
+    error.textContent = message;
+    input.setAttribute("aria-invalid", String(Boolean(message)));
+    if (message) input.focus();
 }
 
 async function requestHtml(url, timeoutMs = 12000) {
@@ -126,7 +148,9 @@ function renderYtDlpStatus(status) {
     previous.textContent = status.previous_version
         ? t("Previous version: {version}", { version: status.previous_version })
         : t("No previous version");
-    result.textContent = status.last_error ? t("Check failed") : t("Ready");
+    // This also runs on a timer; only touch the live region when the text really changes.
+    const resultText = status.last_error ? t("Check failed") : t("Ready");
+    if (result.textContent !== resultText) result.textContent = resultText;
     result.closest(".status-dot-label")?.classList.toggle("is-error", Boolean(status.last_error));
     lastCheck.textContent = status.last_successful_check_at
         ? t("Last check: {time}", { time: formatLocalTimestamp(status.last_successful_check_at) })
@@ -135,7 +159,8 @@ function renderYtDlpStatus(status) {
         ? t("Last updated: {time}", { time: formatLocalTimestamp(status.last_updated_at) })
         : t("No update has completed yet.");
     if (status.last_error) {
-        error.querySelector("span").textContent = status.last_error;
+        const errorText = error.querySelector("span");
+        if (errorText.textContent !== status.last_error) errorText.textContent = status.last_error;
         error.classList.remove("d-none");
     } else {
         error.classList.add("d-none");
@@ -1295,13 +1320,10 @@ function showSyncScheduleLoading() {
     const loadingText = document.getElementById("syncScheduleCard")?.dataset.loadingText || "";
     document.querySelectorAll("[data-schedule-status]").forEach((status) => {
         status.classList.remove("is-error");
-        const spinner = document.createElement("span");
-        spinner.className = "spinner-border spinner-border-sm";
-        spinner.setAttribute("aria-hidden", "true");
-        const text = document.createElement("span");
-        text.textContent = loadingText;
-        status.replaceChildren(spinner, text);
+        status.classList.add("visually-hidden");
+        status.textContent = status.getAttribute("role") === "status" ? loadingText : "";
     });
+    document.querySelectorAll("[data-schedule-skeleton]").forEach((skeleton) => skeleton.classList.remove("d-none"));
 }
 
 function showSyncScheduleError(error) {
@@ -1309,10 +1331,12 @@ function showSyncScheduleError(error) {
     const card = document.getElementById("syncScheduleCard");
     document.querySelectorAll("[data-schedule-status]").forEach((status) => {
         status.classList.add("is-error");
+        status.classList.remove("visually-hidden");
         const text = document.createElement("span");
         text.textContent = card?.dataset.errorText || error.message;
         status.replaceChildren(text);
     });
+    document.querySelectorAll("[data-schedule-skeleton]").forEach((skeleton) => skeleton.classList.add("d-none"));
     const status = document.querySelector("#syncScheduleCard [data-schedule-status]");
     if (status) {
         const retry = document.createElement("button");
@@ -1560,7 +1584,8 @@ document.addEventListener("submit", async (event) => {
         const input = document.getElementById("syncTime");
         const button = form.querySelector('button[type="submit"]');
         const installed = form.dataset.installed === "true";
-        if (button) button.disabled = true;
+        const hadFocus = form.contains(document.activeElement);
+        setButtonBusy(button, true);
         try {
             const data = await requestJson(installed ? "/settings/sync-schedule" : "/settings/sync-schedule/install", {
                 method: installed ? "PATCH" : "POST",
@@ -1571,27 +1596,32 @@ document.addEventListener("submit", async (event) => {
             showToast(data.message || t("Settings saved"));
             // Only the schedule cards changed; reloading the whole page would redo everything.
             await fetchSyncSchedulePanel();
+            // The form was replaced; keep keyboard users where they were.
+            if (hadFocus && document.activeElement === document.body) document.getElementById("syncTime")?.focus();
         } catch (error) {
             showToast(error.message, "danger");
         } finally {
-            if (button?.isConnected) button.disabled = false;
+            if (button?.isConnected) setButtonBusy(button, false);
         }
     }
 
     if (event.target.id === "changePasswordForm") {
         event.preventDefault();
         const form = event.target;
-        const currentPassword = form.querySelector('[name="current_password"]')?.value || "";
-        const newPassword = form.querySelector('[name="new_password"]')?.value || "";
-        const confirmation = document.getElementById("confirmNewPassword")?.value || "";
+        const currentInput = document.getElementById("currentPassword");
+        const newInput = document.getElementById("newPassword");
+        const confirmInput = document.getElementById("confirmNewPassword");
+        const currentPassword = currentInput?.value || "";
+        const newPassword = newInput?.value || "";
+        const confirmation = confirmInput?.value || "";
         const button = form.querySelector('button[type="submit"]');
 
         if (newPassword !== confirmation) {
-            showToast(t("The new password confirmation does not match"), "danger");
+            setFieldError(confirmInput, t("The new password confirmation does not match"));
             return;
         }
 
-        if (button) button.disabled = true;
+        setButtonBusy(button, true);
         try {
             const data = await requestJson("/settings/password", {
                 method: "PATCH",
@@ -1603,9 +1633,15 @@ document.addEventListener("submit", async (event) => {
             form.reset();
             showToast(data.message || t("Password changed successfully"));
         } catch (error) {
-            showToast(error.message, "danger");
+            if (error.status === 400) {
+                // The server only rejects the current password or the new one.
+                const wrongCurrent = error.message === t("Current password is incorrect");
+                setFieldError(wrongCurrent ? currentInput : newInput, error.message);
+            } else {
+                showToast(error.message, "danger");
+            }
         } finally {
-            if (button) button.disabled = false;
+            setButtonBusy(button, false);
         }
     }
 });
@@ -1633,6 +1669,17 @@ document.addEventListener("change", async (event) => {
     }
 });
 
+document.addEventListener("input", (event) => {
+    if (event.target.id === "syncTime") {
+        const form = event.target.form;
+        const button = form?.querySelector('button[type="submit"]');
+        if (button && form.dataset.installed === "true") {
+            button.disabled = !event.target.value || event.target.value === event.target.defaultValue;
+        }
+    }
+    if (event.target.closest("#changePasswordForm")) setFieldError(event.target, "");
+});
+
 const ORPHAN_PREVIEW_LIMIT = 20;
 let orphanedMediaFiles = [];
 
@@ -1655,11 +1702,10 @@ function renderOrphanedMedia(result) {
     if (!panel || !summary || !list || !deleteButton) return;
 
     orphanedMediaFiles = result.files.map((file) => file.name);
-    panel.classList.remove("d-none");
+    panel.classList.toggle("d-none", !result.count);
     list.replaceChildren();
     if (!result.count) {
         summary.textContent = t("No unused MP3 files found.");
-        deleteButton.classList.add("d-none");
         return;
     }
 
@@ -1675,17 +1721,16 @@ function renderOrphanedMedia(result) {
         list.appendChild(more);
     }
     deleteButton.querySelector("span").textContent = t("Delete {count} file(s)", { count: result.count });
-    deleteButton.classList.remove("d-none");
 }
 
 async function findOrphanedMedia(button) {
-    button.disabled = true;
+    setButtonBusy(button, true);
     try {
         renderOrphanedMedia(await requestJson("/api/storage/orphans", { timeoutMs: 60000 }));
     } catch (error) {
         showToast(error.message, "danger");
     } finally {
-        button.disabled = false;
+        setButtonBusy(button, false);
     }
 }
 
@@ -1696,7 +1741,7 @@ async function deleteOrphanedMedia(button) {
     );
     if (!confirmed) return;
 
-    button.disabled = true;
+    setButtonBusy(button, true);
     try {
         const data = await requestJson("/settings/storage/orphans/delete", {
             method: "POST",
@@ -1709,11 +1754,18 @@ async function deleteOrphanedMedia(button) {
         await refreshCurrentPage();
     } catch (error) {
         showToast(error.message, "danger");
-        button.disabled = false;
+        setButtonBusy(button, false);
     }
 }
 
 document.addEventListener("click", async (event) => {
+    // A real #fragment jump would fire popstate and reload the page content.
+    if (event.target.closest(".skip-link")) {
+        event.preventDefault();
+        document.getElementById("mainContent")?.focus();
+        return;
+    }
+
     const viewButton = event.target.closest(".js-library-view");
     if (viewButton) {
         const view = viewButton.dataset.view === "list" ? "list" : "grid";
@@ -1741,8 +1793,7 @@ document.addEventListener("click", async (event) => {
 
     const ytDlpCheckButton = event.target.closest("#ytDlpCheckButton");
     if (ytDlpCheckButton) {
-        ytDlpCheckButton.disabled = true;
-        ytDlpCheckButton.classList.add("is-busy");
+        setButtonBusy(ytDlpCheckButton, true);
         try {
             const status = await requestJson("/api/yt-dlp/check", { method: "POST", timeoutMs: 120000 });
             renderYtDlpStatus(status);
@@ -1751,8 +1802,7 @@ document.addEventListener("click", async (event) => {
         } catch (error) {
             showToast(error.message, "danger");
         } finally {
-            ytDlpCheckButton.disabled = false;
-            ytDlpCheckButton.classList.remove("is-busy");
+            setButtonBusy(ytDlpCheckButton, false);
         }
         return;
     }

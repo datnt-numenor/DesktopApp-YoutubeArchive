@@ -56,6 +56,23 @@ h1, h2, h3, p {
     margin: 0;
 }
 
+.skip-link {
+    background: var(--acc);
+    border-radius: 99px;
+    color: var(--on-acc);
+    font-weight: 600;
+    left: 12px;
+    padding: 10px 20px;
+    position: fixed;
+    text-decoration: none;
+    top: -80px;
+    z-index: 1100;
+}
+
+.skip-link:focus { color: var(--on-acc); top: 12px; }
+
+#mainContent:focus { outline: 0; }
+
 .text-muted { color: var(--muted) !important; }
 .text-success, .tone-success { color: var(--green) !important; }
 .text-warning, .tone-warning { color: var(--yellow) !important; }
@@ -380,6 +397,23 @@ body.has-player-bar .app-sidebar {
     justify-content: center;
     min-height: 44px;
     padding: 8px 20px;
+}
+
+/* Bootstrap's .btn:focus-visible removes the outline, so it has to be set again here. */
+.btn:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px;
+}
+
+/* While a request runs, the button's icon becomes a spinner. */
+.btn.is-busy > i::before {
+    animation: spin 1s linear infinite;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    border-right-color: transparent;
+    content: "";
+    height: 1em;
+    width: 1em;
 }
 
 .btn-accent,
@@ -1629,19 +1663,29 @@ tr:hover .row-play .row-number,
 }
 
 .settings-time-row {
-    align-items: center;
+    align-items: start;
     display: grid;
     gap: 14px;
-    grid-template-columns: 190px 190px;
+    grid-template-columns: 190px minmax(0, 1fr);
+}
+
+.settings-time-control {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.settings-time-control .form-control {
+    width: 170px;
 }
 
 .settings-time-row .form-label {
     color: var(--muted);
     font-weight: 400;
+    line-height: 44px; /* centred on the input even when the button wraps below it */
     margin: 0;
 }
 
-.schedule-info,
 .info-rows,
 .info-list {
     display: grid;
@@ -1650,7 +1694,6 @@ tr:hover .row-play .row-number,
 }
 
 .info-list > div,
-.schedule-next > div,
 .info-row {
     display: grid;
     gap: 14px;
@@ -1658,50 +1701,109 @@ tr:hover .row-play .row-number,
 }
 
 .info-list dt,
-.schedule-next small,
 .info-row small {
     color: var(--muted);
     font-size: inherit;
     font-weight: 400;
 }
 
-.info-list dt i,
-.schedule-next-icon {
-    display: none;
-}
-
 .info-list dd {
     margin: 0;
 }
 
-.schedule-next strong,
+.info-list dd,
 .info-row strong {
     font-weight: 500;
     overflow-wrap: anywhere;
-}
-
-.schedule-flags {
-    color: var(--muted);
-    display: flex;
-    flex-wrap: wrap;
-    font-size: .9rem;
-    gap: 6px 18px;
-}
-
-.schedule-flags span {
-    align-items: center;
-    display: inline-flex;
-    gap: 7px;
-}
-
-.schedule-flags .is-on {
-    color: var(--ink);
 }
 
 .settings-note {
     color: var(--muted);
     font-size: .92rem;
 }
+
+.settings-subsection,
+.form-field {
+    display: grid;
+    gap: 6px;
+    justify-items: start;
+}
+
+.settings-subsection {
+    margin-top: 14px;
+}
+
+.settings-subsection h3 {
+    font-size: 1rem;
+    font-weight: 700;
+}
+
+.settings-subsection .btn {
+    margin-top: 8px;
+}
+
+#orphanSummary:not(:empty) {
+    margin-top: 8px;
+}
+
+#orphanList {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.form-field > .password-field {
+    width: 100%;
+}
+
+.form-field label {
+    color: var(--muted);
+}
+
+.field-error {
+    color: var(--red);
+    font-size: .92rem;
+}
+
+.form-control[aria-invalid="true"] {
+    border-color: var(--red);
+}
+
+.settings-details {
+    color: var(--muted);
+    font-size: .92rem;
+}
+
+.settings-details summary {
+    cursor: pointer;
+    width: fit-content;
+}
+
+.settings-details summary:hover {
+    color: var(--ink);
+}
+
+.settings-details p {
+    margin-top: 6px;
+}
+
+.skeleton {
+    background: var(--panel-2);
+    border-radius: 4px;
+    display: inline-block;
+    height: 1em;
+    vertical-align: middle;
+    width: 150px;
+}
+
+.sync-status-skeleton {
+    align-content: space-between;
+    display: grid;
+    height: 182px; /* the loaded card, with its counts on two lines */
+}
+
+.sync-status-skeleton .skeleton:first-child { height: 64px; width: 220px; }
+.sync-status-skeleton .skeleton:nth-child(2) { width: min(100%, 420px); }
+.sync-status-skeleton .skeleton:last-child { width: min(100%, 300px); }
 
 .settings-empty {
     align-items: center;
@@ -1783,10 +1885,6 @@ tr:hover .row-play .row-number,
 
 .quota-storage-note {
     color: var(--yellow);
-}
-
-#ytDlpCheckButton.is-busy i {
-    animation: spin 1s linear infinite;
 }
 
 @keyframes spin {
@@ -2019,6 +2117,7 @@ tr:hover .row-play .row-number,
     .settings-card { grid-template-columns: minmax(0, 1fr); }
     .settings-card > *,
     .settings-card > .settings-card-head { grid-column: 1; grid-row: auto; }
+    .sync-status-skeleton { height: 146px; }
 
     .global-player-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; }
     .player-side .volume-range,
@@ -2042,7 +2141,6 @@ tr:hover .row-play .row-number,
     .custom-source-grid,
     .settings-time-row,
     .info-list > div,
-    .schedule-next > div,
     .info-row { gap: 4px; grid-template-columns: minmax(0, 1fr); }
     .history-filters { gap: 12px; }
     .history-summary { grid-template-columns: 1fr 1fr; }
@@ -2052,6 +2150,7 @@ tr:hover .row-play .row-number,
     .page-step { flex: 1; min-width: 0; }
     .sync-history-run summary { align-items: flex-start; flex-direction: column; }
     .col-duration { display: none; }
+    .sync-status-skeleton { height: 204px; }
     .video-cell { min-width: 0; }
     .global-player-bar { align-content: center; gap: 6px 12px; grid-template-columns: minmax(0, 1fr) auto; }
     .player-center { grid-column: 1 / -1; grid-row: 2; }
@@ -2063,4 +2162,6 @@ tr:hover .row-play .row-number,
     *::after {
         transition: none !important;
     }
+
+    .btn.is-busy > i::before { animation: none; }
 }
