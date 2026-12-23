@@ -6,12 +6,9 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from paths import BASE_DIR, LOCAL_DATA_DIR
 
-BASE_DIR = Path(__file__).resolve().parent
-# Keep the desktop edition completely separate from the web project's database
-# and downloaded media. The directory can still be moved with this environment
-# variable when the user wants to place a large archive on another drive.
-LOCAL_DATA_DIR = Path(os.environ.get("YTARCHIVE_DESKTOP_DATA_DIR", BASE_DIR / "data"))
+
 DEFAULT_SQLITE_URL = f"sqlite+aiosqlite:///{(LOCAL_DATA_DIR / 'ytarchive.db').as_posix()}"
 ENV_FILE = Path(os.environ.get("ENV_FILE", BASE_DIR / ".env"))
 

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO, Iterator
 
-from config import LOCAL_DATA_DIR
+from paths import LOCAL_DATA_DIR
 
 
 SYNC_LOCK_PATH = LOCAL_DATA_DIR / "sync.lock"

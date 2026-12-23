@@ -1,5 +1,9 @@
+import re
 import socket
+import subprocess
+import sys
 import threading
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -132,14 +136,21 @@ def test_desktop_window_uses_application_icon_and_compact_startup(monkeypatch) -
     monkeypatch.setattr(desktop.webview, "create_window", fake_create_window)
     monkeypatch.setattr(desktop.webview, "start", lambda *args, **kwargs: started.append((args, kwargs)))
 
-    desktop.open_desktop_window("http://127.0.0.1:8765")
+    def on_started(_window) -> None:
+        pass
+
+    desktop.open_desktop_window(on_started)
 
     assert created[0][0][0] == "Tuneshelf"
-    assert created[0][0][1] == "http://127.0.0.1:8765"
+    assert "Đang mở thư viện nhạc" in created[0][1]["html"]
+    assert "<svg" in created[0][1]["html"]
+    assert created[0][1]["background_color"] == "#121212"
     assert created[0][1]["width"] == 900
     assert created[0][1]["height"] == 650
     assert created[0][1]["min_size"] == (760, 560)
     assert created[0][1]["screen"] is screen
+    assert started[0][0] == (on_started,)
+    assert started[0][1]["args"] == (window,)
     assert started[0][1]["icon"] == str(desktop.ICON_PATH)
 
 
@@ -198,3 +209,123 @@ def test_second_instance_exits_before_starting_a_server(monkeypatch) -> None:
     desktop.main()
 
     assert shown == [True]
+
+
+class SplashWindow:
+    """A window whose loading screen is already showing."""
+
+    def __init__(self) -> None:
+        self.urls = []
+        self.pages = []
+        self.loaded_handlers = []
+        self.events = SimpleNamespace(loaded=self)
+
+    def __iadd__(self, handler):
+        self.loaded_handlers.append(handler)
+        return self
+
+    def wait(self, _timeout: float) -> bool:
+        return True
+
+    def load_url(self, url: str) -> None:
+        self.urls.append(url)
+        for handler in self.loaded_handlers:
+            handler()
+
+    def load_html(self, page: str) -> None:
+        self.pages.append(page)
+
+
+def test_opening_the_desktop_module_does_not_import_the_application() -> None:
+    root = Path(__file__).resolve().parents[1]
+    script = "import sys, desktop; print([m for m in ('main', 'config', 'uvicorn', 'fastapi') if m in sys.modules])"
+
+    result = subprocess.run([sys.executable, "-c", script], cwd=root, capture_output=True, text=True, check=True)
+
+    assert result.stdout.strip() == "[]"
+
+
+def test_loading_screen_is_replaced_by_the_app_and_timing_is_logged(monkeypatch) -> None:
+    messages = []
+    window = SplashWindow()
+    monkeypatch.setattr(desktop, "wait_until_server_ready", lambda *_args: True)
+    monkeypatch.setattr(desktop.logger, "info", lambda message, *args: messages.append(message % args))
+
+    desktop.show_app_when_ready(window, 8765, threading.Event(), threading.Event(), desktop.StartupTimer())
+    window.load_url("http://127.0.0.1:8765/settings")
+
+    assert window.urls[0] == "http://127.0.0.1:8765"
+    timing = [message for message in messages if message.startswith("Startup timing:")]
+    assert len(timing) == 1
+    assert all(step in timing[0] for step in ("window ready", "server ready", "first page"))
+
+
+def test_startup_failure_is_shown_in_the_window(monkeypatch) -> None:
+    window = SplashWindow()
+    startup_failed = threading.Event()
+    startup_failed.set()
+    monkeypatch.setattr(desktop.logger, "exception", lambda *_args: None)
+
+    desktop.show_app_when_ready(window, 8765, startup_failed, threading.Event(), desktop.StartupTimer())
+
+    assert window.urls == []
+    assert "Không mở được thư viện nhạc" in window.pages[0]
+    assert "desktop.log" in window.pages[0]
+
+
+def test_closing_the_window_while_loading_opens_nothing() -> None:
+    window = SplashWindow()
+    stop_event = threading.Event()
+    stop_event.set()
+
+    desktop.show_app_when_ready(window, 8765, threading.Event(), stop_event, desktop.StartupTimer())
+
+    assert window.urls == []
+    assert window.pages == []
+
+
+def test_import_failure_is_reported_as_a_startup_failure(monkeypatch) -> None:
+    startup_failed = threading.Event()
+
+    def broken_import(_port: int):
+        raise ImportError("missing dependency")
+
+    monkeypatch.setattr(desktop, "create_local_server", broken_import)
+    monkeypatch.setattr(desktop.logger, "exception", lambda *_args: None)
+
+    desktop.supervise_local_server(8765, threading.Event(), {}, startup_failed, restart_delay_seconds=0)
+
+    assert startup_failed.is_set()
+
+
+def test_server_is_not_run_when_the_window_closed_during_import(monkeypatch) -> None:
+    stop_event = threading.Event()
+
+    class FakeServer:
+        def run(self) -> None:
+            pytest.fail("the server must not start after the window closed")
+
+    def slow_import(_port: int) -> FakeServer:
+        stop_event.set()
+        return FakeServer()
+
+    monkeypatch.setattr(desktop, "create_local_server", slow_import)
+
+    server_state = {}
+    desktop.supervise_local_server(8765, stop_event, server_state)
+
+    assert server_state == {}
+
+
+def test_page_styles_scripts_and_fonts_are_served_locally() -> None:
+    root = Path(__file__).resolve().parents[1]
+    for template in (root / "templates").glob("*.html"):
+        source = template.read_text(encoding="utf-8")
+        assert "cdn.jsdelivr.net" not in source
+        assert "fonts.googleapis.com" not in source
+    vendor = root / "static" / "vendor"
+    font_css = (vendor / "be-vietnam-pro" / "be-vietnam-pro.css").read_text(encoding="utf-8")
+    assert "https://" not in font_css
+    for name in re.findall(r"url\(([^)]+)\)", font_css):
+        assert (vendor / "be-vietnam-pro" / name).is_file()
+    assert (vendor / "bootstrap-icons" / "fonts" / "bootstrap-icons.woff2").is_file()
